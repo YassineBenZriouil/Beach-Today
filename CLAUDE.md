@@ -2,7 +2,7 @@
 
 Guidance for Claude Code when working in this repository.
 
-Beach Today is a swim/surf beach-conditions web app: it scores beaches from 0 to 100 for swimming or surfing from Open-Meteo weather and marine forecasts. Vite 8 + React 19 + strict TypeScript 5.9, Tailwind 3, lucide-react icons, `motion` 15 (only React Bits CountUp imports it; `framer-motion` is also a dependency but nothing in `src/` imports it), Vitest 5, ESLint 10. Single-page app with no backend, hosted on Vercel.
+Beach Today is a swim/surf beach-conditions web app: it scores beaches from 0 to 100 for swimming or surfing from Open-Meteo weather and marine forecasts. Vite 8 + React 19 + strict TypeScript 5.9, Tailwind 3, lucide-react icons, `motion` 15 (only React Bits CountUp imports it), Vitest 5, ESLint 10. Single-page app with no backend, hosted on Vercel.
 
 ## Rules
 
