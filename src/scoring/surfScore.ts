@@ -74,6 +74,7 @@ function weatherScore(weatherCode?: number): { value: number; note: string } {
   if (weatherCode === 3) return { value: 65, note: 'Overcast but dry' };
   if (weatherCode >= 51 && weatherCode <= 57) return { value: 55, note: 'Drizzle' };
   if (weatherCode >= 61 && weatherCode <= 67) return { value: 35, note: 'Rain' };
+  if (weatherCode >= 80 && weatherCode <= 82) return { value: 40, note: 'Rain showers' };
   if (weatherCode >= 95) return { value: 12, note: 'Thunderstorms, dangerous' };
   return { value: 55, note: 'Mixed conditions' };
 }

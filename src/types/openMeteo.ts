@@ -15,7 +15,8 @@ export type HourlyWeatherVar =
   | 'precipitation'
   | 'cloud_cover'
   | 'uv_index'
-  | 'weather_code';
+  | 'weather_code'
+  | 'is_day';
 
 export type DailyWeatherVar =
   | 'temperature_2m_max'
@@ -33,7 +34,8 @@ export type HourlyMarineVar =
   | 'wave_period'
   | 'swell_wave_height'
   | 'swell_wave_direction'
-  | 'swell_wave_period';
+  | 'swell_wave_period'
+  | 'sea_surface_temperature';
 
 export type DailyMarineVar =
   | 'wave_height_max'

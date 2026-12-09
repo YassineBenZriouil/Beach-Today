@@ -59,8 +59,11 @@ function weatherScore(weatherCode?: number, cloudCover?: number): { value: numbe
   if (weatherCode === 45 || weatherCode === 48) return { value: 45, note: 'Foggy conditions' };
   if (weatherCode >= 51 && weatherCode <= 57) return { value: 40, note: 'Drizzle' };
   if (weatherCode >= 61 && weatherCode <= 67) return { value: 25, note: 'Rain' };
-  if (weatherCode >= 80) return { value: 28, note: 'Rain showers' };
+  if (weatherCode >= 71 && weatherCode <= 77) return { value: 15, note: 'Snow' };
+  // Thunderstorms first: they used to fall into the `>= 80` showers branch.
   if (weatherCode >= 95) return { value: 10, note: 'Thunderstorms, stay out of water' };
+  if (weatherCode >= 85 && weatherCode <= 86) return { value: 15, note: 'Snow showers' };
+  if (weatherCode >= 80 && weatherCode <= 82) return { value: 28, note: 'Rain showers' };
   return { value: 50, note: 'Mixed conditions' };
 }
 

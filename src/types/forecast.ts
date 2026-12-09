@@ -17,6 +17,8 @@ export type HourlyCondition = {
   cloudCover?: number;
   uvIndex?: number;
   weatherCode?: number;
+  /** True between sunrise and sunset (Open-Meteo `is_day`); undefined when unknown. */
+  isDay?: boolean;
 };
 
 export type DailyCondition = {
