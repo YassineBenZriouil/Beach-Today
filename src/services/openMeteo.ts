@@ -303,7 +303,7 @@ export function fetchForecast(
       })
       .finally(() => {
         clearTimeout(timer);
-        inflight.delete(key);
+        if (inflight.get(key)?.ctx === ctx) inflight.delete(key);
       });
     entry = { promise, ctx, waiters: 0, pinned: false };
     inflight.set(key, entry);
@@ -322,6 +322,8 @@ export function fetchForecast(
       if (joined.waiters === 0 && !joined.pinned) {
         joined.ctx.reason ??= 'cancelled';
         joined.ctx.controller.abort();
+        // A cancelled request must not be joined by the next caller.
+        if (inflight.get(key) === joined) inflight.delete(key);
       }
       reject(new ForecastError('aborted', 'Request cancelled.'));
     };

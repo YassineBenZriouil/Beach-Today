@@ -15,8 +15,8 @@ export function WhyScore({ result, mode }: Props) {
     .filter((b): b is ScoreBreakdownItem & { note: string } => Boolean(b.note))
     .sort((a, b) => b.contribution - a.contribution)
     .slice(0, 3)
-    .map((b) => b.note)
-    .join(' ');
+    .map((b) => b.note.trim().replace(/\.$/, ''))
+    .join(' · ');
 
   return (
     <section className="panel overflow-hidden">

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ChevronDown, Thermometer, Waves } from 'lucide-react';
+import { ChevronDown, Droplet, Thermometer, Waves } from 'lucide-react';
 import type { Beach } from '@/types/beach';
 import type { Forecast, Mode } from '@/types/forecast';
-import { scoreDay } from '@/hooks/useScore';
+import { scoreDay } from '@/scoring/score';
 import { levelFromScore, weatherCodeLabel } from '@/scoring/scoreUtils';
 import { HourlyForecast } from './HourlyForecast';
 import { levelLabel } from './scoreText';
@@ -80,9 +80,17 @@ export function Forecast7Days({ forecast, mode, beach }: Props) {
                       {day.waveHeightMax.toFixed(1)} m
                     </span>
                   )}
+                  {day.waterTemperature != null && (
+                    <span className="tabular hidden items-center gap-1 sm:flex" title="Water temperature">
+                      <Droplet className="h-icon-sm w-icon-sm text-icon-inactive" strokeWidth={1.75} aria-hidden="true" />
+                      <span className="sr-only">Water</span>
+                      {Math.round(day.waterTemperature)}°
+                    </span>
+                  )}
                   {day.airTemperatureMax != null && (
-                    <span className="tabular hidden items-center gap-1 min-[400px]:flex">
+                    <span className="tabular hidden items-center gap-1 min-[400px]:flex" title="Air high">
                       <Thermometer className="h-icon-sm w-icon-sm text-icon-inactive" strokeWidth={1.75} aria-hidden="true" />
+                      <span className="sr-only">Air high</span>
                       {Math.round(day.airTemperatureMax)}°
                     </span>
                   )}

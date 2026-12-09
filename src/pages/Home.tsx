@@ -9,7 +9,8 @@ import { WavesFallback } from '@/components/reactbits/WavesFallback';
 import { useFavoriteIds } from '@/hooks/useFavoriteIds';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { findBeachById } from '@/data/beaches';
-import { fetchForecast, getCurrentHour } from '@/services/openMeteo';
+import { getCurrentHour } from '@/services/openMeteo';
+import { loadForecast } from '@/components/loadForecast';
 import { scoreSwim } from '@/scoring/swimScore';
 import { scoreSurf } from '@/scoring/surfScore';
 
@@ -44,8 +45,8 @@ type List = 'featured' | 'saved';
 
 const FEATURED_IDS = ['nazare', 'bondi', 'malibu', 'taghazout', 'copacabana', 'biarritz'];
 
-async function loadCard(b: Beach, mode: Mode): Promise<CardData> {
-  const f = await fetchForecast(b.latitude, b.longitude, b.timezone);
+async function loadCard(b: Beach, mode: Mode, signal: AbortSignal): Promise<CardData> {
+  const f = await loadForecast(b.latitude, b.longitude, b.timezone, { signal });
   const current = getCurrentHour(f);
   if (!current) return { beach: b };
   const score = mode === 'surf' ? scoreSurf(current, b.orientation).score : scoreSwim(current).score;
@@ -65,11 +66,12 @@ export function Home({ mode, onSelectBeach }: Props) {
   const [loaded, setLoaded] = useState<{ key: string; cards: CardData[] } | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     const ids = [...new Set([...FEATURED_IDS, ...favKey.split(',').filter(Boolean)])];
     const beaches = ids.map(findBeachById).filter(isBeach);
-    void Promise.allSettled(beaches.map((b) => loadCard(b, mode))).then((results) => {
-      if (cancelled) return;
+    void Promise.allSettled(beaches.map((b) => loadCard(b, mode, controller.signal))).then((results) => {
+      // Aborted by cleanup (mode or favourites changed, or the page left): drop it.
+      if (controller.signal.aborted) return;
       const cards = beaches.map((b, i): CardData => {
         const r = results[i];
         return r?.status === 'fulfilled' ? r.value : { beach: b };
@@ -77,7 +79,7 @@ export function Home({ mode, onSelectBeach }: Props) {
       setLoaded({ key: `${mode}|${favKey}`, cards });
     });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [mode, favKey]);
 

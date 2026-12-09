@@ -2,7 +2,7 @@ import { ArrowLeft, MapPin } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Beach } from '@/types/beach';
 import type { Forecast, Mode } from '@/types/forecast';
-import { fetchForecast, getCurrentHour } from '@/services/openMeteo';
+import { getCurrentHour } from '@/services/openMeteo';
 import { findBestWindowToday } from '@/scoring/bestTime';
 import { scoreSwim } from '@/scoring/swimScore';
 import { scoreSurf } from '@/scoring/surfScore';
@@ -15,6 +15,7 @@ import { Forecast7Days } from '@/components/Forecast7Days';
 import { LoadingOcean } from '@/components/LoadingOcean';
 import { ErrorState } from '@/components/ErrorState';
 import { FavoriteButton } from '@/components/FavoriteButton';
+import { forecastErrorMessage, loadForecast } from '@/components/loadForecast';
 
 type Props = {
   beach: Beach;
@@ -23,7 +24,10 @@ type Props = {
 };
 
 /** Outcome of one fetch, tagged with the request it answers. */
-type LoadResult = { requestKey: string } & ({ status: 'ready'; forecast: Forecast } | { status: 'error' });
+type LoadResult = { requestKey: string } & (
+  | { status: 'ready'; forecast: Forecast }
+  | { status: 'error'; message: string | undefined }
+);
 
 export function BeachPage({ beach, mode, onBack }: Props) {
   const [attempt, setAttempt] = useState(0);
@@ -34,19 +38,24 @@ export function BeachPage({ beach, mode, onBack }: Props) {
   const { latitude, longitude, timezone } = beach;
 
   useEffect(() => {
-    let cancelled = false;
-    fetchForecast(latitude, longitude, timezone).then(
+    const controller = new AbortController();
+    // A retry skips the 10-minute cache so it really asks again.
+    loadForecast(latitude, longitude, timezone, { signal: controller.signal, force: attempt > 0 }).then(
       (forecast) => {
-        if (!cancelled) setResult({ requestKey, status: 'ready', forecast });
+        if (!controller.signal.aborted) setResult({ requestKey, status: 'ready', forecast });
       },
-      () => {
-        if (!cancelled) setResult({ requestKey, status: 'error' });
+      (e: unknown) => {
+        // Our own cleanup aborted it (kind 'aborted'): a newer request owns the
+        // screen. Checking our signal rather than the kind alone means a stray
+        // 'aborted' from a shared request still ends in an error, never a hang.
+        if (controller.signal.aborted) return;
+        setResult({ requestKey, status: 'error', message: forecastErrorMessage(e) });
       },
     );
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [latitude, longitude, timezone, requestKey]);
+  }, [latitude, longitude, timezone, requestKey, attempt]);
 
   const settled = result?.requestKey === requestKey ? result : null;
   const forecast = settled?.status === 'ready' ? settled.forecast : null;
@@ -74,7 +83,9 @@ export function BeachPage({ beach, mode, onBack }: Props) {
       </div>
 
       {settled === null && <LoadingOcean />}
-      {settled?.status === 'error' && <ErrorState onRetry={() => setAttempt((a) => a + 1)} />}
+      {settled?.status === 'error' && (
+        <ErrorState message={settled.message} onRetry={() => setAttempt((a) => a + 1)} />
+      )}
       {forecast && !current && (
         <div className="card text-body text-text-muted">This forecast has no reading for the current hour.</div>
       )}

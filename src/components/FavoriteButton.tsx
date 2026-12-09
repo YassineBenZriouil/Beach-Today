@@ -1,5 +1,6 @@
 import { Heart } from 'lucide-react';
-import { toggleFavorite } from '@/services/favorites';
+import { useState } from 'react';
+import { toggleFavoriteDetailed } from '@/services/favorites';
 import { useFavoriteIds } from '@/hooks/useFavoriteIds';
 
 type Props = {
@@ -7,18 +8,25 @@ type Props = {
   beachName?: string;
 };
 
+const SESSION_ONLY = 'Saved for this session only';
+
 // Outline heart; filled in the primary text colour when saved. No colour, no burst.
+// When storage is unavailable (private mode, quota), the save only lasts this
+// session: the tooltip and label say so instead of pretending it was kept.
 export function FavoriteButton({ beachId, beachName }: Props) {
   const fav = useFavoriteIds().includes(beachId);
-  const label = fav ? `Remove ${beachName ?? 'beach'} from favourites` : `Save ${beachName ?? 'beach'} to favourites`;
+  const [sessionOnly, setSessionOnly] = useState(false);
+  const name = beachName ?? 'beach';
+  const label = fav ? `Remove ${name} from favourites` : `Save ${name} to favourites`;
+  const hint = fav && sessionOnly ? SESSION_ONLY : null;
   return (
     <button
       type="button"
       onClick={() => {
-        toggleFavorite(beachId);
+        setSessionOnly(!toggleFavoriteDetailed(beachId).persisted);
       }}
-      aria-label={label}
-      title={fav ? 'Remove from favourites' : 'Save to favourites'}
+      aria-label={hint ? `${label}. ${hint}` : label}
+      title={hint ?? (fav ? 'Remove from favourites' : 'Save to favourites')}
       aria-pressed={fav}
       className={`btn btn-plain btn-icon shrink-0 ${fav ? 'text-text-primary' : ''}`}
     >

@@ -37,7 +37,7 @@ export function BestTime({ forecast, mode, beachOrientation }: Props) {
             Best time to go
           </h2>
           <span className="tabular text-body text-text-secondary">
-            {window ? (window.start === window.end ? formatTime(window.start) : `${formatTime(window.start)} – ${formatTime(window.end)}`) : dayIndex === 0 ? 'No good window left' : 'No good window'}
+            {window ? (window.start === window.end ? formatTime(window.start) : `${formatTime(window.start)} – ${formatTime(window.end)}`) : dayIndex === 0 ? 'No good window left today' : 'No good window this day'}
           </span>
         </div>
 
@@ -96,10 +96,11 @@ export function BestTime({ forecast, mode, beachOrientation }: Props) {
       </div>
 
       {selected?.condition ? (
-        <dl className="mt-stack-lg grid grid-cols-2 gap-stack-md rounded-control border border-border-subtle bg-bg-recessed p-stack-lg sm:grid-cols-5">
+        <dl className="mt-stack-lg grid grid-cols-2 gap-stack-md rounded-control border border-border-subtle bg-bg-recessed p-stack-lg sm:grid-cols-3 lg:grid-cols-6">
           <Detail label={formatTime(selected.hour)} value={`${selected.score} · ${levelLabel(levelFromScore(selected.score))}`} />
           <Detail label="Waves" value={selected.condition.waveHeight != null ? `${selected.condition.waveHeight.toFixed(1)} m` : '—'} />
           <Detail label="Wind" value={selected.condition.windSpeed != null ? `${Math.round(selected.condition.windSpeed)} km/h` : '—'} />
+          <Detail label="Water" value={selected.condition.waterTemperature != null ? `${Math.round(selected.condition.waterTemperature)}°C` : '—'} />
           <Detail label="Air" value={selected.condition.airTemperature != null ? `${Math.round(selected.condition.airTemperature)}°C` : '—'} />
           <Detail label="Weather" value={weatherCodeLabel(selected.condition.weatherCode)} />
         </dl>

@@ -1,8 +1,18 @@
-import { Search, MapPin, X, LocateFixed, Loader2 } from 'lucide-react';
+import { Search, MapPin, X, LocateFixed, Loader2, RotateCw } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Beach } from '@/types/beach';
-import { searchBeaches } from '@/data/beaches';
-import { getGeolocation, findNearbyBeaches } from '@/services/geo';
+import { searchBeaches } from '@/services/search';
+import { getGeolocation, findNearbyBeaches, isGeoError } from '@/services/geo';
+
+/** Outcome of the last "Near me" lookup when it produced no list. */
+type GeoState =
+  | { status: 'idle' }
+  /** Location worked, but no listed beach is close. */
+  | { status: 'none-near' }
+  /** Location failed; retry is pointless when the browser cannot do it at all. */
+  | { status: 'error'; message: string; canRetry: boolean };
+
+const GEO_FALLBACK = 'Your location could not be determined right now.';
 
 type Props = {
   onSelect: (beach: Beach) => void;
@@ -23,14 +33,14 @@ export function BeachSearch({
   const [highlight, setHighlight] = useState(0);
   const [locating, setLocating] = useState(false);
   const [nearby, setNearby] = useState<Beach[]>([]);
-  const [geoError, setGeoError] = useState(false);
+  const [geo, setGeo] = useState<GeoState>({ status: 'idle' });
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const listId = useId();
 
   const results = useMemo(() => searchBeaches(query, 8), [query]);
   const list = query.length > 0 ? results : nearby;
-  const showResults = open && (query.length > 0 || nearby.length > 0 || geoError);
+  const showResults = open && (query.length > 0 || nearby.length > 0 || geo.status !== 'idle');
   const active = showResults ? list[highlight] : undefined;
 
   useEffect(() => {
@@ -82,15 +92,19 @@ export function BeachSearch({
 
   async function handleLocation() {
     setLocating(true);
-    setGeoError(false);
+    setGeo({ status: 'idle' });
     try {
       const { lat, lon } = await getGeolocation();
       const found = findNearbyBeaches(lat, lon);
       setNearby(found);
-      setGeoError(found.length === 0);
-    } catch {
+      setGeo({ status: found.length === 0 ? 'none-near' : 'idle' });
+    } catch (e) {
       setNearby([]);
-      setGeoError(true);
+      setGeo({
+        status: 'error',
+        message: isGeoError(e) ? e.message : GEO_FALLBACK,
+        canRetry: !(isGeoError(e) && (e.reason === 'unsupported' || e.reason === 'insecure')),
+      });
     } finally {
       updateQuery('');
       setOpen(true);
@@ -161,14 +175,40 @@ export function BeachSearch({
       </div>
 
       {showResults && (
-        <div id={listId} role="listbox" aria-label="Beaches" className={`${panel} overflow-hidden py-1`}>
+        <div
+          id={listId}
+          role={list.length > 0 ? 'listbox' : undefined}
+          aria-label="Beaches"
+          className={`${panel} overflow-hidden py-1`}
+        >
           {list.length === 0 && (
             <div className="px-4 py-5">
-              {geoError && query.length === 0 ? (
+              {query.length === 0 && geo.status === 'error' ? (
+                <div role="status" className="flex flex-col items-start gap-stack-md">
+                  <div>
+                    <p className="text-title text-text-primary">Location unavailable</p>
+                    <p className="mt-1 text-body text-text-muted">{geo.message}</p>
+                    <p className="mt-1 text-body text-text-muted">You can still search by name.</p>
+                  </div>
+                  {geo.canRetry && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void handleLocation();
+                      }}
+                      disabled={locating}
+                      className="btn btn-ghost"
+                    >
+                      <RotateCw className="h-icon-button w-icon-button" strokeWidth={1.75} />
+                      Try again
+                    </button>
+                  )}
+                </div>
+              ) : query.length === 0 && geo.status === 'none-near' ? (
                 <>
                   <p className="text-title text-text-primary">No beaches near you</p>
                   <p className="mt-1 text-body text-text-muted">
-                    Location is off, or no listed beach is close. Search by name instead.
+                    No listed beach is close to where you are. Search by name instead.
                   </p>
                 </>
               ) : (
