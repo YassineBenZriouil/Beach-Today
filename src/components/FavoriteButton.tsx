@@ -1,52 +1,32 @@
-import { motion, AnimatePresence } from 'framer-motion';
 import { Heart } from 'lucide-react';
 import { toggleFavorite } from '@/services/favorites';
 import { useFavoriteIds } from '@/hooks/useFavoriteIds';
-import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 type Props = {
   beachId: string;
-  size?: number;
+  beachName?: string;
 };
 
-export function FavoriteButton({ beachId, size = 22 }: Props) {
-  const reduced = useReducedMotion();
+// Outline heart; filled in the primary text colour when saved. No colour, no burst.
+export function FavoriteButton({ beachId, beachName }: Props) {
   const fav = useFavoriteIds().includes(beachId);
-
-  function handleClick() {
-    toggleFavorite(beachId);
-  }
-
+  const label = fav ? `Remove ${beachName ?? 'beach'} from favourites` : `Save ${beachName ?? 'beach'} to favourites`;
   return (
-    <motion.button
-      onClick={handleClick}
-      aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
+    <button
+      type="button"
+      onClick={() => {
+        toggleFavorite(beachId);
+      }}
+      aria-label={label}
+      title={fav ? 'Remove from favourites' : 'Save to favourites'}
       aria-pressed={fav}
-      whileTap={{ scale: 0.85 }}
-      className="relative flex h-11 w-11 items-center justify-center rounded-full glass-light text-ink-200 transition-colors hover:text-rose-400"
+      className={`btn btn-plain btn-icon shrink-0 ${fav ? 'text-text-primary' : ''}`}
     >
-      <AnimatePresence mode="popLayout">
-        {fav && !reduced && (
-          <motion.span
-            key="burst"
-            className="absolute inset-0 rounded-full border-2 border-rose-400/50"
-            initial={{ scale: 1, opacity: 0.6 }}
-            animate={{ scale: 1.6, opacity: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.6 }}
-          />
-        )}
-      </AnimatePresence>
-      <motion.span
-        animate={fav && !reduced ? { scale: [1, 1.25, 1] } : {}}
-        transition={{ duration: 0.4 }}
-      >
-        <Heart
-          size={size}
-          className={fav ? 'fill-rose-500 text-rose-500' : ''}
-          strokeWidth={2.2}
-        />
-      </motion.span>
-    </motion.button>
+      <Heart
+        className="h-icon-md w-icon-md"
+        strokeWidth={1.75}
+        fill={fav ? 'currentColor' : 'none'}
+      />
+    </button>
   );
 }

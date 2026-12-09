@@ -1,45 +1,46 @@
-import { motion } from 'framer-motion';
-import { ScoreRing } from './ScoreRing';
+import { Clock } from 'lucide-react';
 import type { ScoreResult, Mode } from '@/types/forecast';
 import { bestWindowLabel } from '@/scoring/scoreUtils';
-import { Clock } from 'lucide-react';
+import { ScoreRing } from './ScoreRing';
+import { ScoreCount } from './reactbits/ScoreCount';
+import { levelLabel } from './scoreText';
 
 type Props = {
   result: ScoreResult;
   mode: Mode;
-  bestWindow?: { start: number; end: number };
+  headline: string;
+  bestWindow?: { start: number; end: number } | null;
 };
 
-export function ScoreDisplay({ result, mode, bestWindow }: Props) {
-  const modeLabel = mode === 'surf' ? 'surfing' : 'swimming';
+// The score right now: ring + number (React Bits CountUp) + level, and what it means.
+export function ScoreDisplay({ result, mode, headline, bestWindow }: Props) {
+  const activity = mode === 'surf' ? 'surf' : 'swim';
   return (
-    <div className="flex flex-col items-center gap-6">
-      <motion.div
-        key={mode}
-        initial={{ scale: 0.85, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 120, damping: 18 }}
-      >
-        <ScoreRing score={result.score} level={result.level} />
-      </motion.div>
+    <section className="card flex flex-col items-center gap-stack-xl sm:flex-row sm:items-center" aria-label="Score now">
+      <ScoreRing score={result.score} size={176} label={`${activity} score ${result.score} out of 100, ${levelLabel(result.level)}`}>
+        <ScoreCount score={result.score} className="text-score text-text-primary" />
+        <span className="mt-2 text-caption text-text-secondary">{levelLabel(result.level)}</span>
+      </ScoreRing>
 
-      {bestWindow && (
-        <motion.div
-          key={`bw-${mode}-${bestWindow.start}-${bestWindow.end}`}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3, duration: 0.5 }}
-          className="glass flex items-center gap-3 rounded-2xl px-5 py-3"
-        >
-          <Clock className="h-5 w-5 text-ocean-400" />
-          <div className="flex flex-col">
-            <span className="text-xs uppercase tracking-wider text-ink-400">Best time to {modeLabel}</span>
-            <span className="font-display text-lg font-bold text-white">
-              {bestWindowLabel(bestWindow)}
+      <div className="flex w-full min-w-0 flex-col gap-stack-md">
+        <p className="eyebrow">{mode === 'surf' ? 'Surf' : 'Swim'} score now</p>
+        <h2 className="text-display-mobile text-text-primary md:text-display">{headline}</h2>
+        <p className="text-body text-text-muted">
+          {mode === 'surf'
+            ? 'From wave height, swell size and period, wind and its direction against the coast.'
+            : 'From wave calmness, water temperature, wind and the weather.'}
+        </p>
+        <div className="flex items-center gap-2 text-value text-text-secondary">
+          <Clock className="h-icon-button w-icon-button text-icon-inactive" strokeWidth={1.75} aria-hidden="true" />
+          {bestWindow ? (
+            <span>
+              Best time to {activity} today: <span className="tabular font-semibold text-text-primary">{bestWindowLabel(bestWindow)}</span>
             </span>
-          </div>
-        </motion.div>
-      )}
-    </div>
+          ) : (
+            <span>No good window left today.</span>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }

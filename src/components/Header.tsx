@@ -1,59 +1,44 @@
-import { motion } from 'framer-motion';
-import { Anchor, ArrowLeft, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import type { Mode } from '@/types/forecast';
 import { ModeToggle } from './ModeToggle';
+import { Logo } from './Logo';
 
 type Props = {
   mode: Mode;
   onModeChange: (m: Mode) => void;
-  onBack: () => void;
+  onHome: () => void;
   onSearch: () => void;
-  children?: React.ReactNode;
 };
 
-export function Header({ mode, onModeChange, onBack, onSearch, children }: Props) {
+// The whole app chrome: one quiet top bar over a single centred column. No sidebar.
+export function Header({ mode, onModeChange, onHome, onSearch }: Props) {
   return (
-    <motion.header
-      initial={{ y: -60, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-      className="sticky top-0 z-40 border-b border-white/5 bg-ink-950/70 backdrop-blur-xl"
-    >
-      <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 md:px-6">
+    <header className="sticky top-0 z-sheet border-b border-border-default bg-bg-page">
+      <div className="flow flex h-topbar items-center gap-2">
         <button
-          onClick={onBack}
-          className="flex items-center gap-2 rounded-xl px-2 py-2 text-ink-300 transition-colors hover:text-white"
-          aria-label="Back to home"
+          type="button"
+          onClick={onHome}
+          className="-ml-2 flex min-h-touch-target-min items-center gap-2 rounded-tab px-2 text-title text-text-primary transition-colors duration-hover hover:bg-state-hover"
+          aria-label="Beach Today, go to home"
         >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-
-        <button onClick={onBack} className="flex items-center gap-2">
-          <motion.div
-            whileHover={{ rotate: -8, scale: 1.05 }}
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-ocean-400 to-ocean-600 text-white"
-          >
-            <Anchor className="h-5 w-5" />
-          </motion.div>
-          <span className="hidden font-display text-lg font-extrabold text-white sm:inline">
-            Beach Today
-          </span>
+          <Logo />
+          <span>Beach Today</span>
         </button>
 
         <div className="flex-1" />
 
-        {children}
-
         <button
+          type="button"
           onClick={onSearch}
-          className="flex h-10 w-10 items-center justify-center rounded-full glass-light text-ink-300 transition-colors hover:text-white"
+          className="btn btn-plain btn-icon"
           aria-label="Search beaches"
+          title="Search beaches"
         >
-          <Search className="h-5 w-5" />
+          <Search className="h-icon-md w-icon-md" strokeWidth={1.75} />
         </button>
 
         <ModeToggle mode={mode} onChange={onModeChange} />
       </div>
-    </motion.header>
+    </header>
   );
 }

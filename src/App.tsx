@@ -1,15 +1,20 @@
-import { motion, AnimatePresence } from 'framer-motion';
-import { useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import type { Beach } from '@/types/beach';
 import type { Mode } from '@/types/forecast';
 import { Home } from '@/pages/Home';
-import { BeachPage } from '@/pages/Beach';
 import { Header } from '@/components/Header';
-import { BeachSearch } from '@/components/BeachSearch';
+import { Footer } from '@/components/Footer';
+import { SearchDialog } from '@/components/SearchDialog';
+import { LoadingOcean } from '@/components/LoadingOcean';
+import { useTheme } from '@/theme/useTheme';
+
+// The beach screen (and React Bits CountUp with it) loads in its own chunk.
+const BeachPage = lazy(() => import('@/pages/Beach').then((m) => ({ default: m.BeachPage })));
 
 type View = { name: 'home' } | { name: 'beach'; beach: Beach };
 
 export default function App() {
+  const { theme, setTheme } = useTheme();
   const [mode, setMode] = useState<Mode>('swim');
   const [view, setView] = useState<View>({ name: 'home' });
   const [searchOpen, setSearchOpen] = useState(false);
@@ -19,70 +24,44 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
 
-  const handleBack = useCallback(() => {
+  const handleHome = useCallback(() => {
     setView({ name: 'home' });
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
 
-  const handleModeChange = useCallback((m: Mode) => setMode(m), []);
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
 
   return (
-    <div className="min-h-screen bg-ink-950 text-ink-100">
-      <AnimatePresence mode="wait">
-        {view.name === 'home' ? (
-          <motion.div
-            key="home"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, scale: 0.98 }}
-            transition={{ duration: 0.4 }}
-          >
-            <Home mode={mode} onModeChange={handleModeChange} onSelectBeach={handleSelectBeach} />
-          </motion.div>
-        ) : (
-          <motion.div
-            key={`beach-${view.beach.id}`}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.4 }}
-          >
-            <Header
-              mode={mode}
-              onModeChange={handleModeChange}
-              onBack={handleBack}
-              onSearch={() => setSearchOpen(true)}
-            />
-            <BeachPage beach={view.beach} mode={mode} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+    <div className="flex min-h-[100dvh] flex-col bg-bg-page text-text-primary">
+      <Header mode={mode} onModeChange={setMode} onHome={handleHome} onSearch={() => setSearchOpen(true)} />
 
-      {/* Search modal */}
-      <AnimatePresence>
-        {searchOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-start justify-center bg-ink-950/80 px-4 pt-20 backdrop-blur-sm"
-            onClick={() => setSearchOpen(false)}
+      <main className="flex-1">
+        {view.name === 'home' ? (
+          <Home mode={mode} onSelectBeach={handleSelectBeach} />
+        ) : (
+          <Suspense
+            fallback={
+              <div className="flow pt-panel-top-mobile md:pt-panel-top">
+                <LoadingOcean />
+              </div>
+            }
           >
-            <motion.div
-              initial={{ y: -20, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: -20, opacity: 0 }}
-              className="w-full max-w-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <BeachSearch
-                onSelect={(beach) => { handleSelectBeach(beach); setSearchOpen(false); }}
-                autoFocus
-              />
-            </motion.div>
-          </motion.div>
+            <BeachPage key={view.beach.id} beach={view.beach} mode={mode} onBack={handleHome} />
+          </Suspense>
         )}
-      </AnimatePresence>
+      </main>
+
+      <Footer theme={theme} onThemeChange={setTheme} />
+
+      {searchOpen && (
+        <SearchDialog
+          onClose={closeSearch}
+          onSelect={(beach) => {
+            setSearchOpen(false);
+            handleSelectBeach(beach);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -2,13 +2,32 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="description" content="Beach Today — Find your perfect beach day. Real ocean and weather conditions, interpreted for the way you want to enjoy the water." />
-    <title>Beach Today — Find your perfect beach day</title>
-    <meta property="og:title" content="Beach Today — Find your perfect beach day" />
-    <meta property="og:description" content="Real ocean and weather conditions, interpreted for the way you want to enjoy the water." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Beach Today</title>
+    <meta name="description" content="Beach Today scores beaches for swimming or surfing from live wave, wind, water and weather forecasts." />
+    <meta property="og:title" content="Beach Today" />
+    <meta property="og:description" content="Beach Today scores beaches for swimming or surfing from live wave, wind, water and weather forecasts." />
     <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://api.open-meteo.com" crossorigin />
+    <link rel="preconnect" href="https://marine-api.open-meteo.com" crossorigin />
+    <script>
+      // Apply the theme before first paint (YBZ Design System: .light on <html>,
+      // dark by default). Stored values: "dark" | "light" | "system".
+      (function () {
+        var h = document.documentElement, t = null;
+        try {
+          t = localStorage.getItem('theme');
+        } catch (e) {}
+        t = t || 'dark';
+        if (t === 'system' || t === 'auto') {
+          t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        if (t === 'light') h.classList.add('light');
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'light' ? '#f5f5f7' : '#000000');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,48 +1,59 @@
-import { motion, AnimatePresence } from 'framer-motion';
-import { Search, MapPin, X, Navigation, Loader2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Search, MapPin, X, LocateFixed, Loader2 } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Beach } from '@/types/beach';
 import { searchBeaches } from '@/data/beaches';
 import { getGeolocation, findNearbyBeaches } from '@/services/geo';
-import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 type Props = {
   onSelect: (beach: Beach) => void;
   placeholder?: string;
   autoFocus?: boolean;
+  /** "dropdown" floats the results under the field (home); "inline" lists them below it (search dialog). */
+  variant?: 'dropdown' | 'inline';
 };
 
-export function BeachSearch({ onSelect, placeholder = 'Search beaches, cities, countries...', autoFocus = false }: Props) {
-  const reduced = useReducedMotion();
+export function BeachSearch({
+  onSelect,
+  placeholder = 'Search beaches, cities, countries',
+  autoFocus = false,
+  variant = 'dropdown',
+}: Props) {
   const [query, setQuery] = useState('');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(variant === 'inline');
   const [highlight, setHighlight] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [nearby, setNearby] = useState<Beach[]>([]);
   const [geoError, setGeoError] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
 
   const results = useMemo(() => searchBeaches(query, 8), [query]);
-  const showResults = open && (query.length > 0 || nearby.length > 0);
+  const list = query.length > 0 ? results : nearby;
+  const showResults = open && (query.length > 0 || nearby.length > 0 || geoError);
+  const active = showResults ? list[highlight] : undefined;
 
   useEffect(() => {
     if (autoFocus) inputRef.current?.focus();
   }, [autoFocus]);
 
   useEffect(() => {
+    if (variant === 'inline') return;
     function handleClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false);
     }
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  const list = query.length > 0 ? results : nearby;
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [variant]);
 
   function handleKeyDown(e: React.KeyboardEvent) {
+    if (e.key === 'Escape' && variant === 'dropdown') {
+      setOpen(false);
+      inputRef.current?.blur();
+      return;
+    }
     if (!showResults) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -52,12 +63,8 @@ export function BeachSearch({ onSelect, placeholder = 'Search beaches, cities, c
       setHighlight((h) => Math.max(h - 1, 0));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (list[highlight]) {
-        selectBeach(list[highlight]);
-      }
-    } else if (e.key === 'Escape') {
-      setOpen(false);
-      inputRef.current?.blur();
+      const beach = list[highlight];
+      if (beach) selectBeach(beach);
     }
   }
 
@@ -74,120 +81,127 @@ export function BeachSearch({ onSelect, placeholder = 'Search beaches, cities, c
   }
 
   async function handleLocation() {
-    setLoading(true);
+    setLocating(true);
     setGeoError(false);
     try {
       const { lat, lon } = await getGeolocation();
       const found = findNearbyBeaches(lat, lon);
-      if (found.length > 0) {
-        setNearby(found);
-        setOpen(true);
-      } else {
-        setGeoError(true);
-      }
+      setNearby(found);
+      setGeoError(found.length === 0);
     } catch {
+      setNearby([]);
       setGeoError(true);
     } finally {
-      setLoading(false);
+      updateQuery('');
+      setOpen(true);
+      setLocating(false);
     }
   }
 
+  const panel =
+    variant === 'dropdown'
+      ? 'absolute left-0 right-0 top-full z-raised mt-stack-sm rounded-control border border-border-default bg-surface-chrome'
+      : 'mt-stack-md';
+
   return (
     <div ref={containerRef} className="relative w-full">
-      <motion.div
-        animate={reduced ? {} : { scale: open ? 1.01 : 1 }}
-        className="relative"
-      >
-        <div className="glass relative flex items-center gap-3 rounded-2xl px-5 py-4 transition-shadow focus-within:shadow-[0_0_30px_rgba(6,182,212,0.2)]">
-          <motion.div animate={open ? { scale: 1.1, color: '#22d3ee' } : { scale: 1, color: '#627d98' }}>
-            <Search className="h-5 w-5" />
-          </motion.div>
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => { updateQuery(e.target.value); setOpen(true); }}
-            onFocus={() => setOpen(true)}
-            onKeyDown={handleKeyDown}
-            placeholder={placeholder}
-            className="flex-1 bg-transparent text-lg text-white placeholder:text-ink-500 focus:outline-none"
-            aria-label="Search for beaches"
-            role="combobox"
-            aria-expanded={showResults}
-            aria-controls="beach-search-list"
-          />
-          {query && (
-            <button
-              onClick={() => { updateQuery(''); inputRef.current?.focus(); }}
-              className="text-ink-500 hover:text-ink-300"
-              aria-label="Clear search"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          )}
-          <div className="h-6 w-px bg-ink-700" />
+      <div className="field gap-2 pl-[0.85rem] pr-1">
+        <Search className="h-icon-md w-icon-md shrink-0 text-icon-inactive" strokeWidth={1.75} aria-hidden="true" />
+        <input
+          ref={inputRef}
+          type="search"
+          value={query}
+          onChange={(e) => {
+            updateQuery(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder}
+          className="min-w-0 flex-1 bg-transparent py-2 text-input text-text-primary outline-none"
+          aria-label="Search beaches"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={showResults}
+          aria-controls={listId}
+          aria-activedescendant={active ? `${listId}-${active.id}` : undefined}
+        />
+        {query && (
           <button
-            onClick={() => { void handleLocation(); }}
-            disabled={loading}
-            className="flex items-center gap-2 text-sm font-medium text-ocean-300 transition-colors hover:text-ocean-200 disabled:opacity-50"
-            aria-label="Use my location"
+            type="button"
+            onClick={() => {
+              updateQuery('');
+              inputRef.current?.focus();
+            }}
+            className="btn btn-plain btn-icon min-h-touch-target-min md:min-h-[32px]"
+            aria-label="Clear search"
+            title="Clear search"
           >
-            {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Navigation className="h-5 w-5" />}
-            <span className="hidden sm:inline">Near me</span>
+            <X className="h-icon-button w-icon-button" strokeWidth={1.75} />
           </button>
-        </div>
-      </motion.div>
-
-      <AnimatePresence>
-        {showResults && (
-          <motion.div
-            id="beach-search-list"
-            initial={{ opacity: 0, y: -8, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.98 }}
-            transition={{ duration: 0.2 }}
-            className="absolute z-50 mt-2 w-full overflow-hidden rounded-2xl glass shadow-2xl shadow-ink-950/50"
-            role="listbox"
-          >
-            {list.length === 0 && !geoError && (
-              <div className="px-5 py-8 text-center">
-                <p className="font-display text-lg font-semibold text-white">No beaches found</p>
-                <p className="mt-1 text-sm text-ink-400">Try another beach, city or country.</p>
-              </div>
-            )}
-            {geoError && query.length === 0 && nearby.length === 0 && (
-              <div className="px-5 py-8 text-center">
-                <p className="font-display text-lg font-semibold text-white">No nearby beaches found</p>
-                <p className="mt-1 text-sm text-ink-400">We couldn't find a beach near your location. Try searching instead.</p>
-              </div>
-            )}
-            {list.map((beach, i) => (
-              <motion.button
-                key={beach.id}
-                onClick={() => selectBeach(beach)}
-                onMouseEnter={() => setHighlight(i)}
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.04 }}
-                className={`flex w-full items-center gap-3 px-5 py-3 text-left transition-colors ${
-                  highlight === i ? 'bg-ocean-500/15' : 'hover:bg-white/5'
-                }`}
-                role="option"
-                aria-selected={highlight === i}
-              >
-                <MapPin className="h-4 w-4 shrink-0 text-ocean-400" />
-                <div className="flex-1">
-                  <span className="font-semibold text-white">{beach.name}</span>
-                  <span className="ml-2 text-sm text-ink-400">{beach.city}, {beach.country}</span>
-                </div>
-                {query.length === 0 && nearby.length > 0 && (
-                  <span className="text-xs text-ocean-300">Nearby</span>
-                )}
-              </motion.button>
-            ))}
-          </motion.div>
         )}
-      </AnimatePresence>
+        <span className="h-5 w-px shrink-0 bg-border-input" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={() => {
+            void handleLocation();
+          }}
+          disabled={locating}
+          className="btn btn-plain min-h-touch-target-min gap-1.5 px-2.5 md:min-h-[32px]"
+          aria-label="Find beaches near me"
+          title="Find beaches near me"
+        >
+          {locating ? (
+            <Loader2 className="h-icon-button w-icon-button animate-spin" strokeWidth={1.75} />
+          ) : (
+            <LocateFixed className="h-icon-button w-icon-button" strokeWidth={1.75} />
+          )}
+          <span className="hidden sm:inline">Near me</span>
+        </button>
+      </div>
+
+      {showResults && (
+        <div id={listId} role="listbox" aria-label="Beaches" className={`${panel} overflow-hidden py-1`}>
+          {list.length === 0 && (
+            <div className="px-4 py-5">
+              {geoError && query.length === 0 ? (
+                <>
+                  <p className="text-title text-text-primary">No beaches near you</p>
+                  <p className="mt-1 text-body text-text-muted">
+                    Location is off, or no listed beach is close. Search by name instead.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-title text-text-primary">No beaches found</p>
+                  <p className="mt-1 text-body text-text-muted">Try another beach, city or country.</p>
+                </>
+              )}
+            </div>
+          )}
+          {query.length === 0 && nearby.length > 0 && <p className="eyebrow px-4 pb-1 pt-2">Near you</p>}
+          {list.map((beach, i) => (
+            <button
+              type="button"
+              key={beach.id}
+              id={`${listId}-${beach.id}`}
+              onClick={() => selectBeach(beach)}
+              onMouseEnter={() => setHighlight(i)}
+              className={`row-button min-h-touch-target px-4 py-2 ${highlight === i ? 'bg-state-hover' : ''}`}
+              role="option"
+              aria-selected={highlight === i}
+            >
+              <MapPin className="h-icon-button w-icon-button shrink-0 text-icon-inactive" strokeWidth={1.75} aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">
+                <span className="text-value font-medium text-text-primary">{beach.name}</span>
+                <span className="ml-2 text-body text-text-muted">
+                  {beach.city}, {beach.country}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

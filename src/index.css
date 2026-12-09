@@ -1,78 +1,292 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800;900&display=swap');
+/* YBZ Design System tokens (copied unchanged from YBZ-Design-System/dist/css/tokens.css).
+ * Dark is :root, light is :root.light. Never edit that file; app extensions live in
+ * style/beach-today.css (--bt-*). */
+@import './style/ybz-tokens.css';
+@import './style/beach-today.css';
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: dark;
+/* ---------- Base ---------- */
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--ybz-font-family-ui);
+    background: var(--c-bg);
+    color: var(--c-text-1);
+    font-size: 0.9rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+    transition:
+      background-color var(--ybz-motion-duration-theme) ease,
+      color var(--ybz-motion-duration-theme) ease;
+  }
+
+  #root {
+    min-height: 100dvh;
+  }
+
+  h1,
+  h2,
+  h3 {
+    line-height: 1.15;
+  }
+
+  ::selection {
+    background: var(--c-selection);
+    color: var(--c-text-1);
+  }
+
+  :focus {
+    outline: none;
+  }
+
+  /* Keyboard focus everywhere: 2px ring, 2px offset. */
+  :focus-visible {
+    outline: var(--ybz-focus-width) solid var(--ybz-focus-color);
+    outline-offset: var(--ybz-focus-offset);
+  }
+
+  input[type='search']::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--c-border-in) transparent;
+  }
 }
 
-html {
-  scroll-behavior: smooth;
+/* Swap themes without every colour transition firing at once. */
+.theme-switching,
+.theme-switching * {
+  transition: none !important;
 }
 
-body {
-  margin: 0;
-  background: #0a1c2e;
-  color: #d9e2ec;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  overflow-x: hidden;
+/* ---------- Components ---------- */
+
+@layer components {
+  /* The one centred column every screen uses, under the top bar. */
+  .flow {
+    @apply mx-auto w-full max-w-flow px-panel-x-mobile md:px-panel-x;
+  }
+  .page-title {
+    @apply text-headline-mobile text-text-primary md:text-headline;
+    overflow-wrap: break-word;
+  }
+  .section-title {
+    @apply text-title text-text-primary;
+  }
+  /* Uppercase micro-label: section labels, field labels, metadata keys */
+  .eyebrow {
+    @apply text-label uppercase text-text-muted;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Buttons: primary (one per context), ghost, plain (borderless) */
+  .btn {
+    @apply inline-flex min-h-touch-target select-none items-center justify-center gap-2 whitespace-nowrap md:min-h-control;
+    cursor: pointer;
+    transition:
+      opacity var(--ybz-motion-duration-hover) ease,
+      color var(--ybz-motion-duration-hover) ease,
+      background-color var(--ybz-motion-duration-hover) ease,
+      border-color var(--ybz-motion-duration-hover) ease;
+  }
+  .btn:disabled {
+    opacity: var(--ybz-state-opacity-disabled);
+    cursor: default;
+  }
+  .btn-primary {
+    @apply rounded-control bg-action-bg px-[1.1rem] text-button text-action-text;
+  }
+  .btn-primary:hover:not(:disabled) {
+    opacity: var(--ybz-state-opacity-hover);
+  }
+  .btn-primary:active:not(:disabled) {
+    opacity: var(--ybz-state-opacity-pressed);
+  }
+  .btn-ghost {
+    @apply rounded-tab border border-border-input bg-transparent px-3 text-button-ghost text-text-muted;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    @apply border-text-primary text-text-primary;
+  }
+  .btn-ghost:active:not(:disabled),
+  .btn-ghost[aria-pressed='true'] {
+    @apply border-text-primary bg-state-active text-text-primary;
+  }
+  .btn-plain {
+    @apply rounded-tab bg-transparent px-3 text-button-ghost text-text-muted;
+  }
+  .btn-plain:hover:not(:disabled) {
+    @apply bg-state-hover text-text-primary;
+  }
+  .btn-plain:active:not(:disabled) {
+    @apply bg-state-active;
+  }
+  /* Square icon-only button; pair with btn-ghost or btn-plain, plus aria-label and title */
+  .btn-icon {
+    @apply w-11 px-0 md:w-10;
+  }
+
+  /* Form field: recessed ground, input edge, focus turns the edge primary */
+  .field {
+    @apply flex min-h-touch-target w-full items-center rounded-control border border-border-input bg-bg-recessed text-input text-text-primary md:min-h-control;
+    transition: border-color var(--ybz-motion-duration-focus) ease;
+  }
+  .field:focus-within {
+    @apply border-focus-ring;
+  }
+  .field input::placeholder {
+    color: var(--c-text-6);
+  }
+
+  /* Surfaces */
+  .panel {
+    @apply rounded-card-mobile border border-border-subtle bg-surface-card md:rounded-card;
+  }
+  .card {
+    @apply panel p-card-padding-mobile md:p-card-padding;
+  }
+  .divider {
+    @apply h-px bg-border-subtle;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-chip border border-border-input px-2 py-0.5 text-caption font-medium text-text-muted;
+  }
+
+  /* Segmented control: track + pill */
+  .segmented {
+    @apply inline-flex rounded-control border border-border-subtle bg-surface-chrome p-[3px];
+  }
+  .segment {
+    @apply relative flex min-h-touch-target-min min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-tab px-3 text-tab text-text-muted md:min-h-[32px];
+    transition:
+      color var(--ybz-motion-duration-tab) ease-out,
+      background-color var(--ybz-motion-duration-tab) ease-out;
+  }
+  .segment:hover {
+    @apply text-text-secondary;
+  }
+  .segment.is-active {
+    @apply bg-state-active text-text-primary;
+  }
+  .segment:has(:focus-visible) {
+    outline: var(--ybz-focus-width) solid var(--ybz-focus-color);
+    outline-offset: var(--ybz-focus-offset);
+  }
+
+  /* Rows that open something: hover fills, nothing moves */
+  .row-button {
+    @apply flex w-full items-center gap-3 text-left;
+    transition: background-color var(--ybz-motion-duration-hover) ease;
+  }
+  .row-button:hover {
+    @apply bg-state-hover;
+  }
+
+  /* Card that is a button: hover brightens the edge */
+  .card-link {
+    transition: border-color var(--ybz-motion-duration-hover) ease;
+  }
+  .card-link:hover {
+    @apply border-border-input;
+  }
+
+  /* Disclosure chevron */
+  .chevron {
+    transition: transform var(--ybz-motion-duration-layout) ease-out;
+  }
+  [aria-expanded='true'] .chevron {
+    transform: rotate(180deg);
+  }
+
+  /* Horizontal scrollers without a visible scrollbar */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
-#root {
-  min-height: 100vh;
+/* ---------- Loading ---------- */
+
+/* Indeterminate progress bar: a third-width segment sliding across a 6px track. */
+.progress-track {
+  position: relative;
+  height: var(--ybz-progress-height);
+  overflow: hidden;
+  border-radius: var(--ybz-progress-radius);
+  background: var(--ybz-progress-track-bg);
+  box-shadow: inset 0 0 0 1px var(--ybz-progress-track-border);
+}
+.progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--ybz-progress-radius);
+  background: var(--ybz-progress-fill);
+  transition: width var(--ybz-motion-duration-layout) ease-out;
+}
+.progress-indeterminate {
+  width: 33%;
+  animation: ybz-progress-loop var(--ybz-motion-duration-progress-loop) ease-in-out infinite;
+}
+@keyframes ybz-progress-loop {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
 }
 
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+/* Skeletons: flat card-coloured blocks with a slow, gentle pulse. */
+.skeleton {
+  background: var(--c-surface-2);
+  animation: ybz-pulse var(--ybz-motion-duration-progress-shimmer) ease-in-out infinite;
 }
-::-webkit-scrollbar-track {
-  background: rgba(36, 59, 83, 0.4);
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(6, 182, 212, 0.4);
-  border-radius: 6px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(6, 182, 212, 0.6);
+@keyframes ybz-pulse {
+  50% {
+    background: var(--c-hover);
+  }
 }
 
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
+/* Dialog: fades in over the scrim */
+.dialog-in {
+  animation: bt-fade var(--ybz-motion-duration-dialog) ease-out;
 }
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.glass {
-  background: rgba(16, 42, 67, 0.55);
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  border: 1px solid rgba(103, 232, 249, 0.12);
+@keyframes bt-fade {
+  from {
+    opacity: 0;
+  }
 }
 
-.glass-light {
-  background: rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.text-shadow-ocean {
-  text-shadow: 0 2px 20px rgba(6, 182, 212, 0.3);
-}
+/* ---------- Reduced motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  html {
+    scroll-behavior: auto;
+  }
+  .progress-indeterminate {
+    animation: none;
+    width: 100%;
+    transform: none;
+    opacity: 0.4;
+  }
+  .skeleton,
+  .dialog-in {
+    animation: none;
   }
 }

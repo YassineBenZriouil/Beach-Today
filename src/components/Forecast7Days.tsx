@@ -1,12 +1,11 @@
-import { motion, AnimatePresence } from 'framer-motion';
 import { useState } from 'react';
+import { ChevronDown, Thermometer, Waves } from 'lucide-react';
 import type { Beach } from '@/types/beach';
 import type { Forecast, Mode } from '@/types/forecast';
 import { scoreDay } from '@/hooks/useScore';
-import { levelColor, levelFromScore, weatherCodeLabel } from '@/scoring/scoreUtils';
+import { levelFromScore, weatherCodeLabel } from '@/scoring/scoreUtils';
 import { HourlyForecast } from './HourlyForecast';
-import { ChevronDown, Waves, Thermometer, Droplets, Crown } from 'lucide-react';
-import { useReducedMotion } from '@/hooks/useReducedMotion';
+import { levelLabel } from './scoreText';
 
 type Props = {
   forecast: Forecast;
@@ -15,137 +14,93 @@ type Props = {
 };
 
 export function Forecast7Days({ forecast, mode, beach }: Props) {
-  const reduced = useReducedMotion();
   const [expanded, setExpanded] = useState<number | null>(0);
 
   const scoredDays = forecast.daily.map((day) => ({ day, score: scoreDay(day, mode, beach?.orientation) }));
   const topScore = Math.max(...scoredDays.map((d) => d.score));
   const bestDayIdx = scoredDays.findIndex((d) => d.score === topScore);
-  // Undefined when the API returned no days (used to crash on forecast.daily[-1].date).
   const bestDay = scoredDays[bestDayIdx]?.day;
 
   return (
-    <div>
-      <div className="mb-6 flex flex-col gap-2">
-        <h2 className="font-display text-2xl font-extrabold text-white md:text-3xl">Next 7 days</h2>
-        <motion.div
-          key={mode}
-          initial={{ opacity: 0, x: -10 }}
-          animate={{ opacity: 1, x: 0 }}
-          className="flex items-center gap-2"
-        >
-          <Crown className="h-5 w-5 text-amber-400" />
-          <span className="font-semibold text-amber-400">
-            Best day to {mode === 'surf' ? 'surf' : 'swim'}:{' '}
-            <span className="text-white">
-              {!bestDay
-                ? '—'
-                : bestDayIdx === 0
-                  ? 'Today'
-                  : new Date(bestDay.date + 'T00:00').toLocaleDateString('en', { weekday: 'long' })}
-            </span>
+    <section aria-labelledby="week-title">
+      <div className="mb-stack-lg flex items-baseline justify-between gap-stack-md">
+        <h2 id="week-title" className="section-title">
+          Next 7 days
+        </h2>
+        <span className="text-body text-text-secondary">
+          Best day to {mode === 'surf' ? 'surf' : 'swim'}:{' '}
+          <span className="font-semibold text-text-primary">
+            {!bestDay
+              ? '—'
+              : bestDayIdx === 0
+                ? 'Today'
+                : new Date(bestDay.date + 'T00:00').toLocaleDateString('en', { weekday: 'long' })}
           </span>
-        </motion.div>
+        </span>
       </div>
 
-      <div className="space-y-3">
+      <ul className="panel divide-y divide-border-subtle overflow-hidden">
         {scoredDays.map(({ day, score }, i) => {
-          const level = levelFromScore(score);
-          const color = levelColor(level);
           const isBest = i === bestDayIdx;
           const isOpen = expanded === i;
-          const dayLabel = i === 0 ? 'TODAY' : new Date(day.date + 'T00:00').toLocaleDateString('en', { weekday: 'short', day: 'numeric' }).toUpperCase();
+          const d = new Date(day.date + 'T00:00');
+          const weekday = i === 0 ? 'Today' : d.toLocaleDateString('en', { weekday: 'short' });
+          const dateLabel = d.toLocaleDateString('en', { day: 'numeric', month: 'short' });
+          const panelId = `day-${day.date}`;
 
           return (
-            <motion.div
-              key={day.date}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-20px' }}
-              transition={{ delay: i * 0.06, duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-              className={`overflow-hidden rounded-2xl glass ${isBest ? 'ring-2 ring-amber-400/40' : ''}`}
-            >
+            <li key={day.date}>
               <button
+                type="button"
                 onClick={() => setExpanded(isOpen ? null : i)}
-                className="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-white/5"
+                className="row-button min-h-touch-target gap-stack-lg px-stack-lg py-stack-md md:px-card-padding"
                 aria-expanded={isOpen}
+                aria-controls={panelId}
               >
-                {/* Day */}
-                <div className="w-20 shrink-0">
-                  <div className="font-display text-sm font-bold text-white">{dayLabel.split(' ')[0]}</div>
-                  {i !== 0 && (
-                    <div className="text-xs text-ink-500">{dayLabel.split(' ')[1]}</div>
-                  )}
-                </div>
+                <span className="w-16 shrink-0">
+                  <span className="block text-value font-medium text-text-primary">{weekday}</span>
+                  <span className="block text-caption text-text-muted">{dateLabel}</span>
+                </span>
 
-                {/* Score */}
-                <div className="flex w-20 shrink-0 items-center gap-2">
-                  <motion.div
-                    key={score}
-                    initial={reduced ? false : { scale: 0.5, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: 'spring', stiffness: 200, damping: 20 }}
-                    className="font-display text-2xl font-extrabold"
-                    style={{ color }}
-                  >
-                    {score}
-                  </motion.div>
-                </div>
+                <span className="flex w-24 shrink-0 flex-col gap-1.5 sm:w-32">
+                  <span className="flex items-baseline gap-2">
+                    <span className="tabular text-title text-text-primary">{score}</span>
+                    <span className="truncate text-caption text-text-secondary">{levelLabel(levelFromScore(score))}</span>
+                  </span>
+                  <span className="progress-track" aria-hidden="true">
+                    <span className="progress-fill" style={{ width: `${score}%` }} />
+                  </span>
+                </span>
 
-                {/* Level */}
-                <div className="hidden flex-1 sm:block">
-                  <span className="text-sm font-semibold" style={{ color }}>{level}</span>
-                  {isBest && (
-                    <span className="ml-2 rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-bold text-amber-400">
-                      BEST
-                    </span>
-                  )}
-                </div>
-
-                {/* Mini stats */}
-                <div className="flex flex-1 items-center justify-end gap-4 text-sm text-ink-300 sm:flex-none">
+                <span className="flex min-w-0 flex-1 items-center justify-end gap-stack-lg text-body text-text-secondary">
+                  {isBest && <span className="chip hidden sm:inline-flex">Best</span>}
                   {day.waveHeightMax != null && (
-                    <span className="flex items-center gap-1">
-                      <Waves className="h-4 w-4 text-ocean-400" />
-                      {day.waveHeightMax.toFixed(1)}m
+                    <span className="tabular flex items-center gap-1">
+                      <Waves className="h-icon-sm w-icon-sm text-icon-inactive" strokeWidth={1.75} aria-hidden="true" />
+                      {day.waveHeightMax.toFixed(1)} m
                     </span>
                   )}
                   {day.airTemperatureMax != null && (
-                    <span className="flex items-center gap-1">
-                      <Thermometer className="h-4 w-4 text-orange-400" />
+                    <span className="tabular hidden items-center gap-1 min-[400px]:flex">
+                      <Thermometer className="h-icon-sm w-icon-sm text-icon-inactive" strokeWidth={1.75} aria-hidden="true" />
                       {Math.round(day.airTemperatureMax)}°
                     </span>
                   )}
-                  <span className="hidden items-center gap-1 md:flex">
-                    <Droplets className="h-4 w-4 text-ocean-400" />
-                    {weatherCodeLabel(day.weatherCode)}
-                  </span>
-                </div>
+                  <span className="hidden truncate md:inline">{weatherCodeLabel(day.weatherCode)}</span>
+                </span>
 
-                <motion.div animate={{ rotate: isOpen ? 180 : 0 }} className="text-ink-500">
-                  <ChevronDown className="h-5 w-5" />
-                </motion.div>
+                <ChevronDown className="chevron h-icon-md w-icon-md shrink-0 text-icon-inactive" strokeWidth={1.75} aria-hidden="true" />
               </button>
 
-              <AnimatePresence initial={false}>
-                {isOpen && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                    className="overflow-hidden"
-                  >
-                    <div className="border-t border-white/5 p-4">
-                      <HourlyForecast day={day} mode={mode} beachOrientation={beach?.orientation} />
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </motion.div>
+              {isOpen && (
+                <div id={panelId} className="border-t border-border-subtle px-stack-lg py-stack-lg md:px-card-padding">
+                  <HourlyForecast day={day} mode={mode} beachOrientation={beach?.orientation} />
+                </div>
+              )}
+            </li>
           );
         })}
-      </div>
-    </div>
+      </ul>
+    </section>
   );
 }

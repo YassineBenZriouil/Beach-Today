@@ -1,7 +1,7 @@
 import type { HourlyCondition } from '@/types/forecast';
 import { ConditionCard } from './ConditionCard';
 import { weatherCodeLabel, degToCompass } from '@/scoring/scoreUtils';
-import { Waves, Thermometer, Wind, Sun, Droplets, Sunrise } from 'lucide-react';
+import { Waves, Thermometer, Wind, Sun, Cloud, Activity } from 'lucide-react';
 
 type Props = {
   current: HourlyCondition;
@@ -44,55 +44,44 @@ export function ConditionsGrid({ current }: Props) {
     : current.swellHeight < 3.0 ? 'Strong'
     : 'Heavy';
 
+  const icon = 'h-icon-button w-icon-button';
   return (
-    <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2 md:grid md:grid-cols-3 md:overflow-visible lg:grid-cols-6">
+    <div className="grid grid-cols-2 gap-stack-md md:grid-cols-3">
       <ConditionCard
-        icon={<Waves className="h-5 w-5" />}
+        icon={<Waves className={icon} strokeWidth={1.75} />}
         label="Waves"
         value={current.waveHeight != null ? `${current.waveHeight.toFixed(1)} m` : '—'}
         descriptor={waveLabel}
-        accentColor="#22d3ee"
-        delay={0}
       />
       <ConditionCard
-        icon={<Thermometer className="h-5 w-5" />}
+        icon={<Thermometer className={icon} strokeWidth={1.75} />}
         label="Water"
-        value={current.waterTemperature != null ? `${Math.round(current.waterTemperature)}°C` : 'N/A'}
+        value={current.waterTemperature != null ? `${Math.round(current.waterTemperature)}°C` : '—'}
         descriptor={waterLabel}
-        accentColor="#06b6d4"
-        delay={0.06}
       />
       <ConditionCard
-        icon={<Wind className="h-5 w-5" />}
+        icon={<Wind className={icon} strokeWidth={1.75} />}
         label="Wind"
         value={current.windSpeed != null ? `${Math.round(current.windSpeed)} km/h` : '—'}
-        descriptor={`${windLabel} ${degToCompass(current.windDirection)}`.trim()}
-        accentColor="#38bdf8"
-        delay={0.12}
+        descriptor={`${windLabel} ${current.windDirection != null ? degToCompass(current.windDirection) : ''}`.trim()}
       />
       <ConditionCard
-        icon={<Sun className="h-5 w-5" />}
-        label="Weather"
+        icon={<Cloud className={icon} strokeWidth={1.75} />}
+        label="Air"
         value={current.airTemperature != null ? `${Math.round(current.airTemperature)}°C` : '—'}
         descriptor={weatherCodeLabel(current.weatherCode)}
-        accentColor="#fbbf24"
-        delay={0.18}
       />
       <ConditionCard
-        icon={<Droplets className="h-5 w-5" />}
+        icon={<Sun className={icon} strokeWidth={1.75} />}
         label="UV"
         value={current.uvIndex != null ? `${Math.round(current.uvIndex)}` : '—'}
         descriptor={uvLabel}
-        accentColor="#f97316"
-        delay={0.24}
       />
       <ConditionCard
-        icon={<Sunrise className="h-5 w-5" />}
+        icon={<Activity className={icon} strokeWidth={1.75} />}
         label="Swell"
         value={current.swellHeight != null ? `${current.swellHeight.toFixed(1)} m` : '—'}
         descriptor={swellLabel}
-        accentColor="#0e7490"
-        delay={0.3}
       />
     </div>
   );

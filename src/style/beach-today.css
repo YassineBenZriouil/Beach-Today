@@ -1,0 +1,18 @@
+/* Beach Today extension tokens (app prefix --bt-*). They only alias YBZ palette
+ * slots, so both themes stay inside the system's black, white and greys. */
+:root {
+  /* Hourly score bars: everything outside the best window, and the window itself */
+  --bt-chart-bar: var(--c-border-in);
+  --bt-chart-bar-best: var(--c-text-1);
+  /* Line colour for the home hero (React Bits Waves) and the sea-state sketch */
+  --bt-wave-line: var(--c-text-6);
+  /* Score ring: unfilled track and filled arc */
+  --bt-ring-track: var(--c-border-sub);
+  --bt-ring-fill: var(--c-text-1);
+  color-scheme: dark;
+}
+
+:root.light {
+  --bt-wave-line: var(--c-border-in);
+  color-scheme: light;
+}

@@ -1,10 +1,9 @@
-import { motion, AnimatePresence } from 'framer-motion';
 import { useState } from 'react';
 import type { Forecast, Mode } from '@/types/forecast';
-import { build24HourScores, findBestWindow } from '@/scoring/bestTime';
-import { formatTime, levelColor, weatherCodeLabel } from '@/scoring/scoreUtils';
-import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { Waves, Wind, Thermometer, Sun, Droplets } from 'lucide-react';
+import { build24HourScores, findBestWindow, findBestWindowToday } from '@/scoring/bestTime';
+import { getCurrentHour } from '@/services/openMeteo';
+import { formatTime, levelFromScore, weatherCodeLabel } from '@/scoring/scoreUtils';
+import { levelLabel } from './scoreText';
 
 type Props = {
   forecast: Forecast;
@@ -12,148 +11,110 @@ type Props = {
   beachOrientation?: number;
 };
 
+const dayName = (date: string, i: number) =>
+  i === 0 ? 'Today' : new Date(date + 'T00:00').toLocaleDateString('en', { weekday: 'short' });
+
+// Hour-by-hour scores for one day. Bars inside the best window are primary, the rest grey.
 export function BestTime({ forecast, mode, beachOrientation }: Props) {
-  const reduced = useReducedMotion();
   const [selectedHour, setSelectedHour] = useState<number | null>(null);
   const [dayIndex, setDayIndex] = useState(0);
 
-  const date = forecast.daily[dayIndex]?.date;
+  const days = forecast.daily.slice(0, 7);
+  const date = days[dayIndex]?.date;
   const scores = build24HourScores(forecast.hourly, mode, beachOrientation, date);
-  const window = findBestWindow(
-    forecast.daily[dayIndex]?.hours ?? forecast.hourly,
-    mode,
-    beachOrientation,
-  );
-
-  const maxScore = Math.max(...scores.map((s) => s.score), 1);
-  const selected = selectedHour != null ? scores[selectedHour] : null;
+  // Today: only the hours still ahead (matches the score card). Other days: the whole day.
+  const window =
+    dayIndex === 0
+      ? findBestWindowToday(forecast, getCurrentHour(forecast), mode, beachOrientation)
+      : findBestWindow(days[dayIndex]?.hours ?? forecast.hourly, mode, beachOrientation);
+  const selected = selectedHour != null ? scores[selectedHour] : undefined;
 
   return (
-    <div className="glass rounded-3xl p-6 md:p-8">
-      <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h2 className="font-display text-2xl font-extrabold text-white md:text-3xl">Best time to go</h2>
-          {window && (
-            <p className="mt-1 text-ink-300">
-              Best window:{' '}
-              <span className="font-semibold text-ocean-300">
-                {formatTime(window.start)} - {formatTime(window.end)}
-              </span>
-            </p>
-          )}
+    <section className="card" aria-labelledby="best-time-title">
+      <div className="flex flex-col gap-stack-md">
+        <div className="flex items-baseline justify-between gap-stack-md">
+          <h2 id="best-time-title" className="section-title">
+            Best time to go
+          </h2>
+          <span className="tabular text-body text-text-secondary">
+            {window ? (window.start === window.end ? formatTime(window.start) : `${formatTime(window.start)} – ${formatTime(window.end)}`) : dayIndex === 0 ? 'No good window left' : 'No good window'}
+          </span>
         </div>
 
-        {/* Day selector */}
-        <div className="no-scrollbar flex gap-2 overflow-x-auto">
-          {forecast.daily.slice(0, 7).map((d, i) => (
+        <div className="no-scrollbar -mx-1 overflow-x-auto px-1 py-1">
+          <div role="radiogroup" aria-label="Day" className="segmented min-w-max">
+            {days.map((d, i) => (
+              <label key={d.date} className={`segment ${i === dayIndex ? 'is-active' : ''}`}>
+                <input
+                  type="radio"
+                  name="best-time-day"
+                  className="sr-only"
+                  checked={i === dayIndex}
+                  onChange={() => {
+                    setDayIndex(i);
+                    setSelectedHour(null);
+                  }}
+                />
+                {dayName(d.date, i)}
+              </label>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-stack-xl flex h-32 items-end gap-[2px] md:gap-1">
+        {scores.map((s) => {
+          const isBest = window != null && s.hour >= window.start && s.hour <= window.end;
+          const isSelected = selectedHour === s.hour;
+          const height = s.condition ? Math.max(3, s.score) : 2;
+          return (
             <button
-              key={d.date}
-              onClick={() => { setDayIndex(i); setSelectedHour(null); }}
-              className={`shrink-0 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
-                i === dayIndex
-                  ? 'bg-ocean-500 text-white'
-                  : 'bg-ink-800/50 text-ink-400 hover:bg-ink-800'
-              }`}
+              type="button"
+              key={s.hour}
+              onClick={() => setSelectedHour(isSelected ? null : s.hour)}
+              disabled={!s.condition}
+              className="group flex h-full flex-1 items-end rounded-[3px] disabled:cursor-default"
+              aria-label={`${formatTime(s.hour)}, score ${s.score}${isBest ? ', best window' : ''}`}
+              aria-pressed={isSelected}
             >
-              {i === 0 ? 'Today' : new Date(d.date + 'T00:00').toLocaleDateString('en', { weekday: 'short' })}
+              <span
+                className={`block w-full rounded-t-[3px] transition-colors duration-hover ${
+                  isBest ? 'bg-chart-bar-best' : 'bg-chart-bar group-hover:bg-text-ghost'
+                } ${isSelected ? 'outline outline-1 outline-offset-2 outline-text-primary' : ''}`}
+                style={{ height: `${height}%` }}
+              />
             </button>
-          ))}
-        </div>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex text-caption text-text-muted" aria-hidden="true">
+        {scores.map((s) => (
+          <span key={s.hour} className="tabular flex-1 text-left">
+            {s.hour % 6 === 0 ? formatTime(s.hour).slice(0, 2) : ''}
+          </span>
+        ))}
       </div>
 
-      {/* 24-hour timeline */}
-      <div className="relative">
-        <div className="flex items-end justify-between gap-1">
-          {scores.map((s) => {
-            const isBest = window && s.hour >= window.start && s.hour <= window.end;
-            const isSelected = selectedHour === s.hour;
-            const heightPct = (s.score / maxScore) * 100;
-            return (
-              <motion.button
-                key={s.hour}
-                onClick={() => setSelectedHour(s.hour)}
-                className="group relative flex flex-1 flex-col items-center"
-                aria-label={`Hour ${s.hour}, score ${s.score}`}
-              >
-                {/* Bar */}
-                <div className="relative flex h-32 w-full items-end justify-center">
-                  <motion.div
-                    className="w-full max-w-[20px] rounded-t-md"
-                    style={{
-                      background: isBest
-                        ? 'linear-gradient(to top, #06b6d4, #22d3ee)'
-                        : `linear-gradient(to top, ${levelColor(s.score >= 50 ? 'GOOD' : 'POOR')}33, ${levelColor(s.score >= 50 ? 'GOOD' : 'POOR')}88)`,
-                      height: s.condition ? `${heightPct}%` : '4px',
-                      boxShadow: isBest ? '0 0 12px rgba(34,211,238,0.4)' : undefined,
-                    }}
-                    initial={reduced ? false : { height: 0 }}
-                    whileInView={{ height: s.condition ? `${heightPct}%` : '4px' }}
-                    viewport={{ once: true }}
-                    transition={{ delay: s.hour * 0.01, duration: 0.5, ease: 'easeOut' }}
-                    whileHover={{ filter: 'brightness(1.3)' }}
-                  />
-                  {isSelected && (
-                    <motion.div
-                      layoutId="hour-selector"
-                      className="absolute -top-1 bottom-0 w-[120%] rounded-md border-2 border-ocean-400"
-                    />
-                  )}
-                </div>
-                {/* Hour label */}
-                <span className={`mt-2 text-[10px] font-medium ${s.hour % 3 === 0 ? 'text-ink-300' : 'text-ink-600'}`}>
-                  {s.hour % 3 === 0 ? formatTime(s.hour).slice(0, 2) : ''}
-                </span>
-              </motion.button>
-            );
-          })}
-        </div>
-
-        {/* BEST indicator */}
-        {window && (
-          <motion.div
-            className="mt-2 flex justify-center"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-          >
-            <div
-              className="rounded-full bg-ocean-500/20 px-4 py-1 text-xs font-bold uppercase tracking-wider text-ocean-300"
-            >
-              Best · {formatTime(window.start)}–{formatTime(window.end)}
-            </div>
-          </motion.div>
-        )}
-      </div>
-
-      {/* Detail panel */}
-      <AnimatePresence mode="wait">
-        {selected?.condition && (
-          <motion.div
-            key={selected.hour}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="mt-6 grid grid-cols-2 gap-3 rounded-2xl bg-ink-950/40 p-5 md:grid-cols-5"
-          >
-            <DetailItem icon={<Sun className="h-4 w-4" />} label="Score" value={`${selected.score}`} accent={levelColor(selected.score >= 70 ? 'GREAT' : selected.score >= 50 ? 'FAIR' : 'POOR')} />
-            <DetailItem icon={<Waves className="h-4 w-4" />} label="Waves" value={selected.condition.waveHeight != null ? `${selected.condition.waveHeight.toFixed(1)} m` : '—'} />
-            <DetailItem icon={<Wind className="h-4 w-4" />} label="Wind" value={selected.condition.windSpeed != null ? `${Math.round(selected.condition.windSpeed)} km/h` : '—'} />
-            <DetailItem icon={<Thermometer className="h-4 w-4" />} label="Air" value={selected.condition.airTemperature != null ? `${Math.round(selected.condition.airTemperature)}°C` : '—'} />
-            <DetailItem icon={<Droplets className="h-4 w-4" />} label="Weather" value={weatherCodeLabel(selected.condition.weatherCode)} />
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+      {selected?.condition ? (
+        <dl className="mt-stack-lg grid grid-cols-2 gap-stack-md rounded-control border border-border-subtle bg-bg-recessed p-stack-lg sm:grid-cols-5">
+          <Detail label={formatTime(selected.hour)} value={`${selected.score} · ${levelLabel(levelFromScore(selected.score))}`} />
+          <Detail label="Waves" value={selected.condition.waveHeight != null ? `${selected.condition.waveHeight.toFixed(1)} m` : '—'} />
+          <Detail label="Wind" value={selected.condition.windSpeed != null ? `${Math.round(selected.condition.windSpeed)} km/h` : '—'} />
+          <Detail label="Air" value={selected.condition.airTemperature != null ? `${Math.round(selected.condition.airTemperature)}°C` : '—'} />
+          <Detail label="Weather" value={weatherCodeLabel(selected.condition.weatherCode)} />
+        </dl>
+      ) : (
+        <p className="mt-stack-lg text-caption text-text-muted">Select an hour to see its conditions.</p>
+      )}
+    </section>
   );
 }
 
-function DetailItem({ icon, label, value, accent = '#22d3ee' }: { icon: React.ReactNode; label: string; value: string; accent?: string }) {
+function Detail({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1.5 text-xs text-ink-400">
-        <span style={{ color: accent }}>{icon}</span>
-        {label}
-      </div>
-      <span className="font-display text-lg font-bold text-white">{value}</span>
+    <div className="flex flex-col gap-0.5">
+      <dt className="eyebrow">{label}</dt>
+      <dd className="tabular text-value text-text-primary">{value}</dd>
     </div>
   );
 }
