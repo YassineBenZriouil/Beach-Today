@@ -22,7 +22,9 @@ dist-ssr
 *.sw?
 .env
 .env.*
-!.env.example
 build
 out
 release
+.vercel
+.env*
+!.env.example
