@@ -1,18 +1,28 @@
 const FAV_KEY = 'beach_today_favorites';
 
-export function getFavoriteIds(): string[] {
+const listeners = new Set<() => void>();
+
+function readRaw(): string | null {
   try {
-    const raw = localStorage.getItem(FAV_KEY);
-    if (!raw) return [];
-    const arr = JSON.parse(raw);
-    return Array.isArray(arr) ? arr.filter((x) => typeof x === 'string') : [];
+    return localStorage.getItem(FAV_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Parses the stored favourites; anything malformed reads as an empty list. */
+export function parseFavoriteIds(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const arr: unknown = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string') : [];
   } catch {
     return [];
   }
 }
 
-export function isFavorite(id: string): boolean {
-  return getFavoriteIds().includes(id);
+export function getFavoriteIds(): string[] {
+  return parseFavoriteIds(readRaw());
 }
 
 export function toggleFavorite(id: string): boolean {
@@ -29,7 +39,29 @@ export function toggleFavorite(id: string): boolean {
   try {
     localStorage.setItem(FAV_KEY, JSON.stringify(ids));
   } catch {
-    // ignore
+    // ignore (storage full or unavailable)
   }
+  listeners.forEach((l) => {
+    l();
+  });
   return nowFav;
 }
+
+/**
+ * External-store API for useSyncExternalStore. The snapshot is the raw stored
+ * string, so it is referentially stable until the favourites actually change.
+ * Also listens for `storage` events so other tabs stay in sync.
+ */
+export function subscribeFavorites(onChange: () => void): () => void {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === null || e.key === FAV_KEY) onChange();
+  };
+  listeners.add(onChange);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    listeners.delete(onChange);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+export const getFavoritesSnapshot = readRaw;

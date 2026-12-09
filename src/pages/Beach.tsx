@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Beach } from '@/types/beach';
 import type { Forecast, Mode } from '@/types/forecast';
 import { fetchForecast, getCurrentHour } from '@/services/openMeteo';
@@ -20,30 +20,44 @@ import { MapPin } from 'lucide-react';
 type Props = {
   beach: Beach;
   mode: Mode;
-  onModeChange: (m: Mode) => void;
-  onBack: () => void;
-  onSearch: () => void;
 };
 
-export function BeachPage({ beach, mode, onModeChange, onBack, onSearch }: Props) {
-  const [forecast, setForecast] = useState<Forecast | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+/** Outcome of one fetch, tagged with the request it answers. */
+type LoadResult = { requestKey: string } & (
+  | { status: 'ready'; forecast: Forecast }
+  | { status: 'error' }
+);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(false);
-    try {
-      const f = await fetchForecast(beach.latitude, beach.longitude, beach.timezone);
-      setForecast(f);
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [beach]);
+export function BeachPage({ beach, mode }: Props) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<LoadResult | null>(null);
 
-  useEffect(() => { load(); }, [load]);
+  // A new beach or a retry is a new request; we are loading until its result arrives.
+  const requestKey = `${beach.id}#${attempt}`;
+  const { latitude, longitude, timezone } = beach;
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchForecast(latitude, longitude, timezone).then(
+      (forecast) => {
+        if (!cancelled) setResult({ requestKey, status: 'ready', forecast });
+      },
+      () => {
+        if (!cancelled) setResult({ requestKey, status: 'error' });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [latitude, longitude, timezone, requestKey]);
+
+  const settled = result?.requestKey === requestKey ? result : null;
+  const loading = settled === null;
+  const error = settled?.status === 'error';
+  const forecast = settled?.status === 'ready' ? settled.forecast : null;
+  const retry = () => {
+    setAttempt((a) => a + 1);
+  };
 
   const current = forecast ? getCurrentHour(forecast) : null;
   const scoreResult = current
@@ -53,7 +67,7 @@ export function BeachPage({ beach, mode, onModeChange, onBack, onSearch }: Props
     : null;
 
   const bestWindow = forecast
-    ? findBestWindow(current ? [current, ...forecast.hourly] : forecast?.hourly ?? [], mode, beach.orientation)
+    ? findBestWindow(current ? [current, ...forecast.hourly] : forecast.hourly, mode, beach.orientation)
     : null;
 
   return (
@@ -103,7 +117,7 @@ export function BeachPage({ beach, mode, onModeChange, onBack, onSearch }: Props
           )}
           {error && !loading && (
             <motion.div key="error" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-              <ErrorState onRetry={load} />
+              <ErrorState onRetry={retry} />
             </motion.div>
           )}
           {forecast && scoreResult && current && !loading && !error && (

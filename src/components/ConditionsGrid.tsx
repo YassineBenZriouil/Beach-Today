@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion';
 import type { HourlyCondition } from '@/types/forecast';
 import { ConditionCard } from './ConditionCard';
 import { weatherCodeLabel, degToCompass } from '@/scoring/scoreUtils';

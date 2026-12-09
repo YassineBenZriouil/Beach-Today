@@ -80,8 +80,9 @@ export function bestWindowLabel(window?: { start: number; end: number }): string
 export function degToCompass(deg?: number): string {
   if (deg == null) return '—';
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-  const idx = Math.round(((deg % 360) / 45)) % 8;
-  return dirs[idx];
+  // Normalise first: a negative bearing used to produce a negative index (undefined).
+  const normalised = ((deg % 360) + 360) % 360;
+  return dirs[Math.round(normalised / 45) % 8] ?? '—';
 }
 
 export function weatherCodeLabel(code?: number): string {

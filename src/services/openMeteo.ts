@@ -1,9 +1,19 @@
 import type { Forecast, HourlyCondition, DailyCondition } from '@/types/forecast';
+import type {
+  DailyMarineVar,
+  DailyWeatherVar,
+  HourlyMarineVar,
+  HourlyWeatherVar,
+  MarineResponse,
+  OpenMeteoBlock,
+  OpenMeteoSeries,
+  WeatherResponse,
+} from '@/types/openMeteo';
 
 const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast';
 const MARINE_URL = 'https://marine-api.open-meteo.com/v1/marine';
 
-const HOURLY_WEATHER_VARS = [
+const HOURLY_WEATHER_VARS: readonly HourlyWeatherVar[] = [
   'temperature_2m',
   'apparent_temperature',
   'wind_speed_10m',
@@ -13,9 +23,9 @@ const HOURLY_WEATHER_VARS = [
   'cloud_cover',
   'uv_index',
   'weather_code',
-].join(',');
+];
 
-const DAILY_WEATHER_VARS = [
+const DAILY_WEATHER_VARS: readonly DailyWeatherVar[] = [
   'temperature_2m_max',
   'temperature_2m_min',
   'precipitation_sum',
@@ -24,38 +34,70 @@ const DAILY_WEATHER_VARS = [
   'wind_speed_10m_max',
   'wind_direction_10m_dominant',
   'cloud_cover_mean',
-].join(',');
+];
 
-const HOURLY_MARINE_VARS = [
+const HOURLY_MARINE_VARS: readonly HourlyMarineVar[] = [
   'wave_height',
   'wave_direction',
   'wave_period',
   'swell_wave_height',
   'swell_wave_direction',
   'swell_wave_period',
-].join(',');
+];
 
-const DAILY_MARINE_VARS = [
+const DAILY_MARINE_VARS: readonly DailyMarineVar[] = [
   'wave_height_max',
   'wave_direction_dominant',
   'wave_period_max',
   'swell_wave_height_max',
   'swell_wave_period_max',
-].join(',');
+];
 
-type AnyJson = Record<string, unknown> & { [k: string]: unknown };
+/* ---------- Narrowing untrusted JSON ---------- */
 
-function num(v: unknown): number | undefined {
-  if (typeof v === 'number' && !Number.isNaN(v)) return v;
-  return undefined;
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-function safeArr(arr: unknown): number[] {
-  return Array.isArray(arr) ? arr.map((v) => (typeof v === 'number' ? v : NaN)) : [];
+function toSeries(v: unknown): OpenMeteoSeries {
+  return Array.isArray(v)
+    ? v.map((x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : null))
+    : [];
 }
 
-function safeStrArr(arr: unknown): string[] {
-  return Array.isArray(arr) ? arr.map((v) => (typeof v === 'string' ? v : '')) : [];
+function toTimes(v: unknown): string[] {
+  return Array.isArray(v) ? v.map((x: unknown) => (typeof x === 'string' ? x : '')) : [];
+}
+
+/** Reads one `hourly`/`daily` block; a missing or malformed series becomes empty. */
+function toBlock<V extends string>(v: unknown, vars: readonly V[]): OpenMeteoBlock<V> | undefined {
+  if (!isRecord(v)) return undefined;
+  // Every key of V is assigned in the loop below before the object is returned.
+  const series = {} as Record<V, OpenMeteoSeries>;
+  for (const name of vars) series[name] = toSeries(v[name]);
+  return { time: toTimes(v.time), ...series };
+}
+
+function parseWeather(json: unknown): WeatherResponse {
+  if (!isRecord(json)) return {};
+  return {
+    hourly: toBlock(json.hourly, HOURLY_WEATHER_VARS),
+    daily: toBlock(json.daily, DAILY_WEATHER_VARS),
+  };
+}
+
+function parseMarine(json: unknown): MarineResponse {
+  if (!isRecord(json)) return {};
+  return {
+    hourly: toBlock(json.hourly, HOURLY_MARINE_VARS),
+    daily: toBlock(json.daily, DAILY_MARINE_VARS),
+  };
+}
+
+/** Value at index i of a series, or undefined when absent/null or the index is -1. */
+function at(series: OpenMeteoSeries | undefined, i: number): number | undefined {
+  if (i < 0) return undefined;
+  return series?.[i] ?? undefined;
 }
 
 const cache = new Map<string, { data: Forecast; ts: number }>();
@@ -74,8 +116,8 @@ export async function fetchForecast(
     latitude: String(latitude),
     longitude: String(longitude),
     timezone,
-    hourly: HOURLY_WEATHER_VARS,
-    daily: DAILY_WEATHER_VARS,
+    hourly: HOURLY_WEATHER_VARS.join(','),
+    daily: DAILY_WEATHER_VARS.join(','),
     forecast_days: '7',
     past_days: '0',
     wind_speed_unit: 'kmh',
@@ -85,8 +127,8 @@ export async function fetchForecast(
     latitude: String(latitude),
     longitude: String(longitude),
     timezone,
-    hourly: HOURLY_MARINE_VARS,
-    daily: DAILY_MARINE_VARS,
+    hourly: HOURLY_MARINE_VARS.join(','),
+    daily: DAILY_MARINE_VARS.join(','),
     forecast_days: '7',
   });
 
@@ -98,97 +140,69 @@ export async function fetchForecast(
   if (weatherRes.status === 'rejected' || !weatherRes.value.ok) {
     throw new Error('Weather data unavailable');
   }
-  const weather = (await weatherRes.value.json()) as AnyJson;
+  const weatherJson: unknown = await weatherRes.value.json();
+  const weather = parseWeather(weatherJson);
 
-  let marine: AnyJson | null = null;
+  // Marine data is optional (inland points have none); a bad body just means no waves.
+  let marine: MarineResponse = {};
   if (marineRes.status === 'fulfilled' && marineRes.value.ok) {
-    marine = (await marineRes.value.json()) as AnyJson;
+    try {
+      const marineJson: unknown = await marineRes.value.json();
+      marine = parseMarine(marineJson);
+    } catch {
+      marine = {};
+    }
   }
 
-  const wHourly = (weather.hourly ?? {}) as AnyJson;
-  const wDaily = (weather.daily ?? {}) as AnyJson;
-  const mHourly = marine ? (marine.hourly ?? {}) as AnyJson : null;
-  const mDaily = marine ? (marine.daily ?? {}) as AnyJson : null;
+  const wh = weather.hourly;
+  const mh = marine.hourly;
+  const mTimes = mh?.time ?? [];
 
-  const times = safeStrArr(wHourly.time);
-  const temp = safeArr(wHourly.temperature_2m);
-  const apparent = safeArr(wHourly.apparent_temperature);
-  const wind = safeArr(wHourly.wind_speed_10m);
-  const windDir = safeArr(wHourly.wind_direction_10m);
-  const windGusts = safeArr(wHourly.wind_gusts_10m);
-  const precip = safeArr(wHourly.precipitation);
-  const cloud = safeArr(wHourly.cloud_cover);
-  const uv = safeArr(wHourly.uv_index);
-  const wCode = safeArr(wHourly.weather_code);
-
-  const mTimes = mHourly ? safeStrArr(mHourly.time) : [];
-  const waveH = mHourly ? safeArr(mHourly.wave_height) : [];
-  const waveDir = mHourly ? safeArr(mHourly.wave_direction) : [];
-  const wavePer = mHourly ? safeArr(mHourly.wave_period) : [];
-  const swellH = mHourly ? safeArr(mHourly.swell_wave_height) : [];
-  const swellDir = mHourly ? safeArr(mHourly.swell_wave_direction) : [];
-  const swellPer = mHourly ? safeArr(mHourly.swell_wave_period) : [];
-
-  const hourly: HourlyCondition[] = times.map((time, i) => {
-    const mIdx = mTimes.indexOf(time);
+  const hourly: HourlyCondition[] = (wh?.time ?? []).map((time, i): HourlyCondition => {
+    const m = mTimes.indexOf(time);
     return {
       time,
-      airTemperature: temp[i] ?? NaN,
-      apparentTemperature: num(apparent[i]),
+      airTemperature: at(wh?.temperature_2m, i),
+      apparentTemperature: at(wh?.apparent_temperature, i),
       waterTemperature: undefined,
-      waveHeight: mIdx >= 0 ? num(waveH[mIdx]) : undefined,
-      wavePeriod: mIdx >= 0 ? num(wavePer[mIdx]) : undefined,
-      waveDirection: mIdx >= 0 ? num(waveDir[mIdx]) : undefined,
-      swellHeight: mIdx >= 0 ? num(swellH[mIdx]) : undefined,
-      swellPeriod: mIdx >= 0 ? num(swellPer[mIdx]) : undefined,
-      swellDirection: mIdx >= 0 ? num(swellDir[mIdx]) : undefined,
-      windSpeed: num(wind[i]),
-      windDirection: num(windDir[i]),
-      windGusts: num(windGusts[i]),
-      precipitation: num(precip[i]),
-      cloudCover: num(cloud[i]),
-      uvIndex: num(uv[i]),
-      weatherCode: num(wCode[i]),
+      waveHeight: at(mh?.wave_height, m),
+      wavePeriod: at(mh?.wave_period, m),
+      waveDirection: at(mh?.wave_direction, m),
+      swellHeight: at(mh?.swell_wave_height, m),
+      swellPeriod: at(mh?.swell_wave_period, m),
+      swellDirection: at(mh?.swell_wave_direction, m),
+      windSpeed: at(wh?.wind_speed_10m, i),
+      windDirection: at(wh?.wind_direction_10m, i),
+      windGusts: at(wh?.wind_gusts_10m, i),
+      precipitation: at(wh?.precipitation, i),
+      cloudCover: at(wh?.cloud_cover, i),
+      uvIndex: at(wh?.uv_index, i),
+      weatherCode: at(wh?.weather_code, i),
     };
   });
 
-  const dates = safeStrArr(wDaily.time);
-  const tMax = safeArr(wDaily.temperature_2m_max);
-  const tMin = safeArr(wDaily.temperature_2m_min);
-  const pSum = safeArr(wDaily.precipitation_sum);
-  const dCode = safeArr(wDaily.weather_code);
-  const dUv = safeArr(wDaily.uv_index_max);
-  const dWind = safeArr(wDaily.wind_speed_10m_max);
-  const dWindDir = safeArr(wDaily.wind_direction_10m_dominant);
-  const dCloud = safeArr(wDaily.cloud_cover_mean);
+  const wd = weather.daily;
+  const md = marine.daily;
+  const mDates = md?.time ?? [];
 
-  const mDates = mDaily ? safeStrArr(mDaily.time) : [];
-  const dWaveH = mDaily ? safeArr(mDaily.wave_height_max) : [];
-  const dWaveDir = mDaily ? safeArr(mDaily.wave_direction_dominant) : [];
-  const dWavePer = mDaily ? safeArr(mDaily.wave_period_max) : [];
-  const dSwellH = mDaily ? safeArr(mDaily.swell_wave_height_max) : [];
-  const dSwellPer = mDaily ? safeArr(mDaily.swell_wave_period_max) : [];
-
-  const daily: DailyCondition[] = dates.map((date, i) => {
-    const mIdx = mDates.indexOf(date);
-    const dayHours = hourly.filter((h) => h.time.startsWith(date));
+  const daily: DailyCondition[] = (wd?.time ?? []).map((date, i): DailyCondition => {
+    const m = mDates.indexOf(date);
     return {
       date,
-      airTemperatureMax: num(tMax[i]),
-      airTemperatureMin: num(tMin[i]),
+      airTemperatureMax: at(wd?.temperature_2m_max, i),
+      airTemperatureMin: at(wd?.temperature_2m_min, i),
       waterTemperature: undefined,
-      waveHeightMax: mIdx >= 0 ? num(dWaveH[mIdx]) : undefined,
-      wavePeriod: mIdx >= 0 ? num(dWavePer[mIdx]) : undefined,
-      waveDirection: mIdx >= 0 ? num(dWaveDir[mIdx]) : undefined,
-      swellHeightMax: mIdx >= 0 ? num(dSwellH[mIdx]) : undefined,
-      swellPeriod: mIdx >= 0 ? num(dSwellPer[mIdx]) : undefined,
-      windSpeedMax: num(dWind[i]),
-      windDirection: num(dWindDir[i]),
-      precipitationSum: num(pSum[i]),
-      cloudCover: num(dCloud[i]),
-      uvIndexMax: num(dUv[i]),
-      weatherCode: num(dCode[i]),
-      hours: dayHours,
+      waveHeightMax: at(md?.wave_height_max, m),
+      wavePeriod: at(md?.wave_period_max, m),
+      swellHeightMax: at(md?.swell_wave_height_max, m),
+      swellPeriod: at(md?.swell_wave_period_max, m),
+      windSpeedMax: at(wd?.wind_speed_10m_max, i),
+      windDirection: at(wd?.wind_direction_10m_dominant, i),
+      precipitationSum: at(wd?.precipitation_sum, i),
+      cloudCover: at(wd?.cloud_cover_mean, i),
+      uvIndexMax: at(wd?.uv_index_max, i),
+      weatherCode: at(wd?.weather_code, i),
+      hours: hourly.filter((h) => h.time.startsWith(date)),
     };
   });
 

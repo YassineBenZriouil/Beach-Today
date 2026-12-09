@@ -23,7 +23,7 @@ export function LoadingOcean() {
     <div className="relative flex min-h-[420px] flex-col items-center justify-center overflow-hidden rounded-3xl glass">
       {/* Animated wave shimmer */}
       <div className="absolute inset-0 overflow-hidden">
-        {[...Array(3)].map((_, i) => (
+        {Array.from({ length: 3 }, (_, i) => (
           <motion.div
             key={i}
             className="absolute h-40 w-[200%] rounded-full"

@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import type { ScoreResult, Mode } from '@/types/forecast';
+import type { ScoreBreakdownItem, ScoreResult, Mode } from '@/types/forecast';
 import { HelpCircle } from 'lucide-react';
 import { useState } from 'react';
 
@@ -12,10 +12,10 @@ export function WhyScore({ result, mode }: Props) {
   const [open, setOpen] = useState(false);
 
   const topNotes = result.breakdown
-    .filter((b) => b.note)
+    .filter((b): b is ScoreBreakdownItem & { note: string } => Boolean(b.note))
     .sort((a, b) => b.contribution - a.contribution)
     .slice(0, 3)
-    .map((b) => b.note!)
+    .map((b) => b.note)
     .join(' ');
 
   return (

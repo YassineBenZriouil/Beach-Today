@@ -15,28 +15,25 @@ export function findBestWindow(
   const pool = daytime.length > 0 ? daytime : hours;
   const scored = pool.map((h) => ({ hour: h, score: scoreHour(h, mode, beachOrientation) }));
 
-  let bestStart = 0;
-  let bestLen = minWindow;
-  let bestAvg = 0;
-  let found = false;
+  let best: { first: HourlyCondition; last: HourlyCondition; avg: number } | null = null;
 
   for (let start = 0; start < scored.length; start++) {
     for (let len = minWindow; len <= Math.min(6, scored.length - start); len++) {
       const slice = scored.slice(start, start + len);
+      const first = slice[0];
+      const last = slice[slice.length - 1];
+      if (!first || !last) continue;
       const avg = slice.reduce((s, x) => s + x.score, 0) / slice.length;
-      if (avg > bestAvg || (!found && avg >= 40)) {
-        bestAvg = avg;
-        bestStart = start;
-        bestLen = len;
-        found = true;
+      if (avg > (best?.avg ?? 0)) {
+        best = { first: first.hour, last: last.hour, avg };
       }
     }
   }
 
-  if (!found) return null;
-  const startHour = parseInt(scored[bestStart].hour.time.slice(11, 13), 10);
-  const endHour = parseInt(scored[bestStart + bestLen - 1].hour.time.slice(11, 13), 10);
-  return { start: startHour, end: endHour, avg: Math.round(bestAvg) };
+  if (!best) return null;
+  const startHour = parseInt(best.first.time.slice(11, 13), 10);
+  const endHour = parseInt(best.last.time.slice(11, 13), 10);
+  return { start: startHour, end: endHour, avg: Math.round(best.avg) };
 }
 
 export function build24HourScores(

@@ -1,7 +1,7 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { Heart } from 'lucide-react';
-import { useState } from 'react';
-import { isFavorite, toggleFavorite } from '@/services/favorites';
+import { toggleFavorite } from '@/services/favorites';
+import { useFavoriteIds } from '@/hooks/useFavoriteIds';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 type Props = {
@@ -11,11 +11,10 @@ type Props = {
 
 export function FavoriteButton({ beachId, size = 22 }: Props) {
   const reduced = useReducedMotion();
-  const [fav, setFav] = useState(() => isFavorite(beachId));
+  const fav = useFavoriteIds().includes(beachId);
 
   function handleClick() {
-    const nowFav = toggleFavorite(beachId);
-    setFav(nowFav);
+    toggleFavorite(beachId);
   }
 
   return (

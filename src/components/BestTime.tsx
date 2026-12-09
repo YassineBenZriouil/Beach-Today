@@ -126,7 +126,7 @@ export function BestTime({ forecast, mode, beachOrientation }: Props) {
 
       {/* Detail panel */}
       <AnimatePresence mode="wait">
-        {selected && selected.condition && (
+        {selected?.condition && (
           <motion.div
             key={selected.hour}
             initial={{ opacity: 0, y: 10 }}

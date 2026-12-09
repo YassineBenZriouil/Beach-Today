@@ -1,6 +1,6 @@
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Anchor, Heart, Waves, Compass } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Beach } from '@/types/beach';
 import type { Mode } from '@/types/forecast';
 import { OceanVisualization } from '@/components/OceanVisualization';
@@ -8,7 +8,7 @@ import { ModeSelector } from '@/components/ModeSelector';
 import { BeachSearch } from '@/components/BeachSearch';
 import { BeachCard } from '@/components/BeachCard';
 import { FavoriteButton } from '@/components/FavoriteButton';
-import { getFavoriteIds } from '@/services/favorites';
+import { useFavoriteIds } from '@/hooks/useFavoriteIds';
 import { findBeachById } from '@/data/beaches';
 import { fetchForecast, getCurrentHour } from '@/services/openMeteo';
 import { scoreSwim } from '@/scoring/swimScore';
@@ -27,43 +27,42 @@ type CardData = {
   waveHeight?: number;
 };
 
+const FEATURED_IDS = ['nazare', 'bondi', 'malibu', 'taghazout', 'copacabana', 'biarritz'];
+
+async function loadCard(b: Beach, mode: Mode): Promise<CardData | null> {
+  const f = await fetchForecast(b.latitude, b.longitude, b.timezone);
+  const current = getCurrentHour(f);
+  if (!current) return null;
+  const score = mode === 'surf' ? scoreSurf(current, b.orientation).score : scoreSwim(current).score;
+  return { beach: b, score, waterTemp: current.waterTemperature, waveHeight: current.waveHeight };
+}
+
 export function Home({ mode, onModeChange, onSelectBeach }: Props) {
   const [showFavorites, setShowFavorites] = useState(false);
-  const [cards, setCards] = useState<CardData[]>([]);
-  const [loadingCards, setLoadingCards] = useState(true);
-  const [favVersion, setFavVersion] = useState(0);
+  // Cards tagged with the mode they were scored for; a mismatch means a load is in flight.
+  const [loaded, setLoaded] = useState<{ mode: Mode; cards: CardData[] } | null>(null);
 
-  const favIds = useMemo(() => getFavoriteIds(), [favVersion, showFavorites]);
+  const favIds = useFavoriteIds();
   const favBeaches = favIds.map(findBeachById).filter((b): b is Beach => b != null);
 
   // Load scores for featured beaches
   useEffect(() => {
     let cancelled = false;
-    const featured = ['nazare', 'bondi', 'malibu', 'taghazout', 'copacabana', 'biarritz'];
-    const featuredBeaches = featured.map(findBeachById).filter((b): b is Beach => b != null);
+    const featuredBeaches = FEATURED_IDS.map(findBeachById).filter((b): b is Beach => b != null);
 
-    async function load() {
-      setLoadingCards(true);
-      const results = await Promise.allSettled(
-        featuredBeaches.map(async (b) => {
-          const f = await fetchForecast(b.latitude, b.longitude, b.timezone);
-          const current = getCurrentHour(f);
-          if (!current) return null;
-          const score = mode === 'surf' ? scoreSurf(current, b.orientation).score : scoreSwim(current).score;
-          return { beach: b, score, waterTemp: current.waterTemperature, waveHeight: current.waveHeight } as CardData;
-        }),
-      );
+    void Promise.allSettled(featuredBeaches.map((b) => loadCard(b, mode))).then((results) => {
       if (cancelled) return;
-      const data: CardData[] = [];
+      const cards: CardData[] = [];
       results.forEach((r) => {
-        if (r.status === 'fulfilled' && r.value) data.push(r.value);
+        if (r.status === 'fulfilled' && r.value) cards.push(r.value);
       });
-      setCards(data);
-      setLoadingCards(false);
-    }
-    load();
+      setLoaded({ mode, cards });
+    });
     return () => { cancelled = true; };
   }, [mode]);
+
+  const loadingCards = loaded?.mode !== mode;
+  const cards = loaded?.cards ?? [];
 
   const displayBeaches = showFavorites ? favBeaches : cards;
   const displayData: CardData[] = showFavorites
@@ -90,7 +89,7 @@ export function Home({ mode, onModeChange, onSelectBeach }: Props) {
             <span className="font-display text-xl font-extrabold text-white">Beach Today</span>
           </div>
           <motion.button
-            onClick={() => { setShowFavorites((v) => !v); setFavVersion((v) => v + 1); }}
+            onClick={() => { setShowFavorites((v) => !v); }}
             whileTap={{ scale: 0.95 }}
             className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
               showFavorites ? 'bg-rose-500/20 text-rose-300' : 'glass-light text-ink-200'
@@ -193,7 +192,7 @@ export function Home({ mode, onModeChange, onSelectBeach }: Props) {
 
           {loadingCards && !showFavorites && (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {[...Array(6)].map((_, i) => (
+              {Array.from({ length: 6 }, (_, i) => (
                 <div key={i} className="h-56 animate-pulse rounded-3xl bg-ink-800/40" />
               ))}
             </div>

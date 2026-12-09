@@ -53,13 +53,7 @@ export default function App() {
               onBack={handleBack}
               onSearch={() => setSearchOpen(true)}
             />
-            <BeachPage
-              beach={view.beach}
-              mode={mode}
-              onModeChange={handleModeChange}
-              onBack={handleBack}
-              onSearch={() => setSearchOpen(true)}
-            />
+            <BeachPage beach={view.beach} mode={mode} />
           </motion.div>
         )}
       </AnimatePresence>

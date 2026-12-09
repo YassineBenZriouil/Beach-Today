@@ -40,10 +40,6 @@ export function BeachSearch({ onSelect, placeholder = 'Search beaches, cities, c
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  useEffect(() => {
-    setHighlight(0);
-  }, [query]);
-
   const list = query.length > 0 ? results : nearby;
 
   function handleKeyDown(e: React.KeyboardEvent) {
@@ -65,9 +61,14 @@ export function BeachSearch({ onSelect, placeholder = 'Search beaches, cities, c
     }
   }
 
+  function updateQuery(next: string) {
+    setQuery(next);
+    setHighlight(0);
+  }
+
   function selectBeach(beach: Beach) {
     onSelect(beach);
-    setQuery('');
+    updateQuery('');
     setOpen(false);
     inputRef.current?.blur();
   }
@@ -105,7 +106,7 @@ export function BeachSearch({ onSelect, placeholder = 'Search beaches, cities, c
             ref={inputRef}
             type="text"
             value={query}
-            onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+            onChange={(e) => { updateQuery(e.target.value); setOpen(true); }}
             onFocus={() => setOpen(true)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
@@ -117,7 +118,7 @@ export function BeachSearch({ onSelect, placeholder = 'Search beaches, cities, c
           />
           {query && (
             <button
-              onClick={() => { setQuery(''); inputRef.current?.focus(); }}
+              onClick={() => { updateQuery(''); inputRef.current?.focus(); }}
               className="text-ink-500 hover:text-ink-300"
               aria-label="Clear search"
             >
@@ -126,7 +127,7 @@ export function BeachSearch({ onSelect, placeholder = 'Search beaches, cities, c
           )}
           <div className="h-6 w-px bg-ink-700" />
           <button
-            onClick={handleLocation}
+            onClick={() => { void handleLocation(); }}
             disabled={loading}
             className="flex items-center gap-2 text-sm font-medium text-ocean-300 transition-colors hover:text-ocean-200 disabled:opacity-50"
             aria-label="Use my location"

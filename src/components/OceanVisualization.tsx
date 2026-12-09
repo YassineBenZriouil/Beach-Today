@@ -10,7 +10,7 @@ type Props = {
 
 export function OceanVisualization({ waveHeight = 0.6, mode, className = '', intensity = 'full' }: Props) {
   const reduced = useReducedMotion();
-  const h = Math.max(0.2, Math.min(waveHeight ?? 0.6, 6));
+  const h = Math.max(0.2, Math.min(waveHeight, 6));
   const energy = mode === 'surf' ? Math.min(1.4, 0.5 + h / 4) : Math.min(0.7, 0.3 + h / 8);
   const amp = intensity === 'full' ? 18 + h * 8 : 8 + h * 4;
   const dur = mode === 'surf' ? 4 - Math.min(2, h / 3) : 7 - Math.min(3, h / 2);
@@ -41,7 +41,7 @@ export function OceanVisualization({ waveHeight = 0.6, mode, className = '', int
       {/* Floating particles */}
       {!reduced && intensity === 'full' && (
         <>
-          {[...Array(12)].map((_, i) => (
+          {Array.from({ length: 12 }, (_, i) => (
             <motion.div
               key={i}
               className="absolute rounded-full bg-ocean-300/30"

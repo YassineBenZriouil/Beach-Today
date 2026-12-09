@@ -1,6 +1,7 @@
 export type HourlyCondition = {
   time: string;
-  airTemperature: number;
+  /** Undefined when the API has no value for the hour (it sends null). */
+  airTemperature?: number;
   apparentTemperature?: number;
   waterTemperature?: number;
   waveHeight?: number;

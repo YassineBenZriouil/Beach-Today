@@ -5,7 +5,7 @@ import type { Forecast, Mode } from '@/types/forecast';
 import { scoreDay } from '@/hooks/useScore';
 import { levelColor, levelFromScore, weatherCodeLabel } from '@/scoring/scoreUtils';
 import { HourlyForecast } from './HourlyForecast';
-import { ChevronDown, Waves, Thermometer, Sun, Droplets, Crown } from 'lucide-react';
+import { ChevronDown, Waves, Thermometer, Droplets, Crown } from 'lucide-react';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 type Props = {
@@ -18,8 +18,11 @@ export function Forecast7Days({ forecast, mode, beach }: Props) {
   const reduced = useReducedMotion();
   const [expanded, setExpanded] = useState<number | null>(0);
 
-  const dayScores = forecast.daily.map((d) => scoreDay(d, mode, beach?.orientation));
-  const bestDayIdx = dayScores.indexOf(Math.max(...dayScores));
+  const scoredDays = forecast.daily.map((day) => ({ day, score: scoreDay(day, mode, beach?.orientation) }));
+  const topScore = Math.max(...scoredDays.map((d) => d.score));
+  const bestDayIdx = scoredDays.findIndex((d) => d.score === topScore);
+  // Undefined when the API returned no days (used to crash on forecast.daily[-1].date).
+  const bestDay = scoredDays[bestDayIdx]?.day;
 
   return (
     <div>
@@ -35,17 +38,18 @@ export function Forecast7Days({ forecast, mode, beach }: Props) {
           <span className="font-semibold text-amber-400">
             Best day to {mode === 'surf' ? 'surf' : 'swim'}:{' '}
             <span className="text-white">
-              {bestDayIdx === 0
-                ? 'Today'
-                : new Date(forecast.daily[bestDayIdx].date + 'T00:00').toLocaleDateString('en', { weekday: 'long' })}
+              {!bestDay
+                ? '—'
+                : bestDayIdx === 0
+                  ? 'Today'
+                  : new Date(bestDay.date + 'T00:00').toLocaleDateString('en', { weekday: 'long' })}
             </span>
           </span>
         </motion.div>
       </div>
 
       <div className="space-y-3">
-        {forecast.daily.map((day, i) => {
-          const score = dayScores[i];
+        {scoredDays.map(({ day, score }, i) => {
           const level = levelFromScore(score);
           const color = levelColor(level);
           const isBest = i === bestDayIdx;
